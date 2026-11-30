@@ -2,3 +2,4 @@ spikes/results/
 mac/.build/
 .DS_Store
 mac/build/
+mac/.swiftpm

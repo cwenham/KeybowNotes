@@ -15,6 +15,7 @@ struct KeyFaceSection: View {
     let colour: KeyColour?
 
     @State private var picking = false
+    @State private var targeted = false
 
     private func own(_ key: String) -> String? {
         node.annotations.first { $0.key == key }.flatMap {
@@ -41,9 +42,16 @@ struct KeyFaceSection: View {
                 HStack(alignment: .center, spacing: 10) {
                     Button { picking = true } label: {
                         KeyPreview(face: face, folder: treeFolder)
+                            .overlay {
+                                if targeted {
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .strokeBorder(Color.accentColor, lineWidth: 2)
+                                }
+                            }
                     }
                     .buttonStyle(.plain)
-                    .help("Choose an icon: a symbol, emoji or text, or an image file.")
+                    .help("Choose an icon: a symbol, emoji or text, or an image file. Drop an app or a picture "
+                          + "here to use it as the icon.")
                     .popover(isPresented: $picking, arrowEdge: .trailing) {
                         IconPicker(current: icon, folder: treeFolder) { chosen in
                             setIcon(chosen?.written)
@@ -66,6 +74,9 @@ struct KeyFaceSection: View {
                     }
                 }
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                .dropDestination(for: URL.self) { urls, _ in useDropped(urls) } isTargeted: { over in
+                    targeted = over
+                }
             }
             DraftField(title: "Key text", value: hidesText ? "" : (caption ?? ""),
                        placeholder: hidesText ? "no text" : node.label, help: FieldHelp.caption) { text in
@@ -84,6 +95,33 @@ struct KeyFaceSection: View {
 
     private func setIcon(_ written: String?) {
         model.edit(written == nil ? "Remove Icon" : "Set Icon") { try $0.setPair(id, key: "icon", value: written) }
+    }
+
+    /// An app dropped on the key's picture gives the key the app's own icon;
+    /// a picture is copied in as any image file is.
+    private func useDropped(_ urls: [URL]) -> Bool {
+        guard let url = urls.first(where: \.isFileURL) else { return false }
+        if url.pathExtension.lowercased() == "app" {
+            do {
+                setIcon(try IconFiles.placeAppIcon(url, besideTreeIn: treeFolder))
+                return true
+            } catch {
+                let name = url.deletingPathExtension().lastPathComponent
+                model.flash("Couldn't read \(name)'s icon: \(error.localizedDescription)")
+                return false
+            }
+        }
+        guard case .file? = KeyIcon(url.path) else {
+            model.flash("Drop an app or a picture on the key to use it as its icon.")
+            return false
+        }
+        do {
+            setIcon(try IconFiles.place(url, besideTreeIn: treeFolder))
+            return true
+        } catch {
+            model.flash("Couldn't copy the picture: \(error.localizedDescription)")
+            return false
+        }
     }
 
     private func setCaption(_ text: String?) {
@@ -293,6 +331,33 @@ enum IconFiles {
             number += 1
         }
         try FileManager.default.copyItem(at: url, to: destination)
+        return subfolder + "/" + destination.lastPathComponent
+    }
+
+    /// The app's own icon, copied beside the tree as a PNG named for the app —
+    /// `Icons/Safari.png`. The path to write in the outline.
+    static func placeAppIcon(_ app: URL, besideTreeIn folder: URL, subfolder: String = "Icons") throws -> String {
+        let name = app.deletingPathExtension().lastPathComponent
+        return try place(try AppIcon.png(forAppAt: app), named: name, besideTreeIn: folder, subfolder: subfolder)
+    }
+
+    /// PNG data written beside the tree, renamed if a different file of that
+    /// name is already there — as `place` does for a picture.
+    static func place(_ data: Data, named name: String, besideTreeIn folder: URL,
+                      subfolder: String = "Icons") throws -> String {
+        let icons = folder.appendingPathComponent(subfolder)
+        try FileManager.default.createDirectory(at: icons, withIntermediateDirectories: true)
+        let base = name.isEmpty ? "App" : name
+        var destination = icons.appendingPathComponent("\(base).png")
+        var number = 2
+        while FileManager.default.fileExists(atPath: destination.path) {
+            if (try? Data(contentsOf: destination)) == data {
+                return subfolder + "/" + destination.lastPathComponent
+            }
+            destination = icons.appendingPathComponent("\(base) \(number).png")
+            number += 1
+        }
+        try data.write(to: destination, options: .atomic)
         return subfolder + "/" + destination.lastPathComponent
     }
 }

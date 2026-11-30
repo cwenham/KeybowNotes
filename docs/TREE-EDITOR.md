@@ -329,8 +329,9 @@ For the selected node:
   `/System/Applications` and `~/Applications` (and their folders), with
   completion as you type, and **Choose…** to pick one in a file browser. Picking
   replaces the app word in the brackets (`[Rider]` → `[VSCode]`); a bundle ID is
-  written only if the name alone wouldn't find the app. **Open** has its own
-  **Choose…** for the file or folder.
+  written only if the name alone wouldn't find the app. When the key has no
+  icon of its own, the app's icon is set too, copied into the `Icons` folder as
+  a PNG. **Open** has its own **Choose…** for the file or folder.
 - **Shortcut** — for *Run a shortcut*, a combo box of the shortcuts in the
   Shortcuts app (from `shortcuts list`, read again whenever the editor comes
   back to the front), with completion as you type. A name that matches no
@@ -362,8 +363,11 @@ For the selected node:
   Symbols, everyday ones first, searchable by name), **Emoji & Text** (with
   the Emoji & Symbols viewer), or **Image File** — copied into an `Icons`
   folder beside the tree, unless it's already under the tree's folder, and
-  written as a path relative to it. *Key text* replaces the label on the key;
-  *Show text on the key* off writes `caption: none`. Not shown for steps.
+  written as a path relative to it. Drop an app from the Finder on the key's
+  picture — or on the row — to use the app's own icon, which is copied into
+  `Icons` as a PNG the same way; a picture can be dropped there too. *Key text*
+  replaces the label on the key; *Show text on the key* off writes `caption:
+  none`. Not shown for steps.
 - **Run at once** — for every action: skip the time to cancel (`instant:`).
   Left to inherit, it says what the key will do — "at once" for a stopwatch's
   Start, "after 1 s" for most — and the preview notes a key that runs the

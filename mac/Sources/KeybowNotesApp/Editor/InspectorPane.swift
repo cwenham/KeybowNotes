@@ -1,3 +1,4 @@
+import AppKit
 import KeybowKit
 import KeybowWindows
 import SwiftUI
@@ -476,8 +477,10 @@ private struct NodeInspector: View {
 
     /// Sets the app, replacing an app word where there is one so the outline
     /// keeps its `[Rider]` style. A bundle ID is written only when the name
-    /// alone wouldn't find the app.
+    /// alone wouldn't find the app. A key with no icon of its own takes the
+    /// app's: its icon is copied beside the tree as a PNG.
     private func setApp(_ name: String?, _ bundle: String?) {
+        let icon = appIconPath(for: name, bundle: bundle)
         let roles = model.info(id)?.roles ?? []
         model.edit("Set App") { document in
             guard var current = document.node(id) else { return }
@@ -493,7 +496,28 @@ private struct NodeInspector: View {
             }
             let findable = name.flatMap(AppLocator.locate)?.bundleIdentifier != nil
             try document.setPair(id, key: "bundleId", value: findable ? nil : bundle)
+            if let icon { try document.setPair(id, key: "icon", value: icon) }
         }
+    }
+
+    /// The app's icon as a path beside the tree, when this is a key that opens
+    /// an app and it has no icon of its own. Nil leaves the icon alone.
+    private func appIconPath(for name: String?, bundle: String?) -> String? {
+        guard !isStep, action?.type == "app.open",
+              !node.annotations.contains(where: { $0.key == "icon" }),
+              let app = appURL(for: name, bundle: bundle) else { return nil }
+        return try? IconFiles.placeAppIcon(app, besideTreeIn: model.outlineURL.deletingLastPathComponent())
+    }
+
+    /// Where the app is on this Mac: by its bundle ID where there is one, else
+    /// by the name people call it — `VSCode`, `Fusion`.
+    private func appURL(for name: String?, bundle: String?) -> URL? {
+        if let bundle, !bundle.isEmpty,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) { return url }
+        guard let name else { return nil }
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        return AppLocator.installedPath(trimmed) ?? AppCatalog.named(trimmed)?.url
     }
 
     /// What a flag comes to when left to inherit. For Run at once, what the

@@ -1,6 +1,6 @@
 # The KeybowNotes configuration language
 
-**Version 3**, as understood by KeybowNotes 0.1. This describes what the parser,
+**Version 3**, as understood by KeybowNotes 0.2. This describes what the parser,
 the compiler and the action planner do today; where behaviour is a default
 rather than a rule, it says so.
 
@@ -24,7 +24,9 @@ too, rather than become a leaf with an action it was never meant to have.
 ## 1. Ideas
 
 **Keys.** The Keybow has 16 keys in a 4×4 grid. Rows are numbered 1 to 4 from
-the top; within a row, key positions 1 to 4 from the left.
+the top; within a row, key positions 1 to 4 from the left. A Stream Deck runs
+the same trees, shown a level at a time on its keys' screens; see
+[Keys with screens](#keys-with-screens).
 
 **Trees.** A configuration holds up to four trees. With nothing chosen, *the row
 of the first press decides which tree is in play*:
@@ -2130,7 +2132,8 @@ the app; edit it only while KeybowNotes isn't running.
 `Stopwatch`, `Display`, `Show`, `Ask`, `Prompt`, `Window`, `Arrange`, `Exposé`, `Expose`, `Mission Control`,
 `Spaces`, `Space`,
 `Volume`, `Microphone`, `Mic`, `Brightness`, `Wi-Fi`, `WiFi`, `Bluetooth`, `Night Shift`, `Dark Mode`,
-`Stay Awake`, `Keep Awake`, `Focus`
+`Stay Awake`, `Keep Awake`, `Focus`, `Home`, `Home Assistant`, `Join`, `Join Meeting`,
+`Add to Event`, `Event Note`, `Done`, `Complete Reminder`, `Tick Off`, `CPU`
 (and any other module's keywords),
 `append`, `new`, `create`, `… alert`, `….md`, `@…`, and the app names the
 compiler knows.
@@ -2149,11 +2152,15 @@ or `Elif`, or that is `Else` or `Otherwise`.
 **Action types:** `notes.create`, `notes.append`, `calendar.createEvent`,
 `reminders.create`, `messages.compose`, `mail.compose`, `phone.call`, `app.open`,
 `url.open`, `clipboard.copy`, `text.insert`, `text.insertDirect`, `clock.timer`, `maps.search`, `music.play`, `shortcut`,
-and from modules, `stopwatch`, `display`, `ask`, `window`, `expose` and `spaces`.
+and from modules, `stopwatch`, `display`, `ask`, `window`, `expose`, `spaces`, `home`,
+`calendar.join`, `calendar.addNote`, `reminders.complete`, `volume`, `microphone`,
+`brightness`, `wifi`, `bluetooth`, `nightShift`, `darkMode`, `stayAwake`, `focus`
+and `cpu`.
 
 **Computed values:** `leaf`, `parent`, `level1`–`level4`, `path`, `folderPath`,
 `parentPath`, `tree`, `contact.*`, `project.*`, `selection`, `clipboard`, `frontApp`,
-`stopwatch`, `stopwatch.*`, `api.*`, `location`, `location.*`, `quote`, `file`, `displayed`, `answer`, `date`,
+`stopwatch`, `stopwatch.*`, `api.*`, `location`, `location.*`, `quote`, `file`, `displayed`, `answer`,
+`home.*`, `event`, `event.*`, `agenda`, `reminder`, `date`,
 `time`, `datetime`, `weekday`, `isoWeek`, and `when` by convention. Inside a
 list, `@number`, `@count`, `@row`, `@columns`, `@sum.*`, `@average.*`, `@min.*`
 and `@max.*`.
@@ -2161,7 +2168,7 @@ and `@max.*`.
 **Template tags:** `{{#each}}` and, inside it, `{{#header}}`, `{{#footer}}`
 and `{{#empty}}`; `{{#ai}}` and other modules' blocks.
 
-**Tree names:** `main`, `row2`, `row3`, `bottom`.
+**Tree names:** `main`, `row2`, `row3`, `bottom`, `pinned`.
 
 ---
 

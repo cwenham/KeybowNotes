@@ -143,7 +143,7 @@ public final class MCPServer {
     private static func string(_ description: String) -> [String: Any] { ["type": "string", "description": description] }
 
     private static let where_: [String: Any] = [
-        "tree": string("main, row 2, row 3 or bottom. Left out: main."),
+        "tree": string("main, row 2, row 3, bottom, or pinned: the keys a Stream Deck always shows. Left out: main."),
         "keypad": string("Default, or a keypad section's name. Left out: the trees the keypad that's plugged in uses."),
     ]
 

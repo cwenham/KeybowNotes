@@ -56,7 +56,7 @@ KeybowDisplay        modules: the display and ask actions
 KeybowWindows        modules: the window action, Exposé, and Spaces
 KeybowHome           a module: Home Assistant
 KeybowCalendar       a module: meetings and the agenda
-KeybowSystem         modules: the Mac's own controls, using KeybowWindows for screens
+KeybowSystem         modules: the Mac's own controls and the CPU key, using KeybowWindows for screens
 KeybowModules        the list of built-in modules
 KeybowNotesApp       registers them at launch; shows their status
 keybow               registers them too, so their keywords compile
@@ -503,9 +503,9 @@ it did is on the screen, and the overlay steps aside.
 
 ## System controls
 
-`mac/Sources/KeybowSystem/`: seven modules, each with its hardware behind a
-protocol, so tests use made-up speakers, screens, radios and shortcuts and
-nothing on the Mac changes. `Switch` (toggle, on, off) and `Adjustment` (up,
+`mac/Sources/KeybowSystem/`: eight modules, each with its hardware behind a
+protocol, so tests use made-up speakers, screens, radios, shortcuts and
+processors and nothing on the Mac changes. `Switch` (toggle, on, off) and `Adjustment` (up,
 down, to a level) read `do:` and labels for all of them.
 
 - **Volume** (`volume`) and **Microphone** (`microphone`): `CoreAudioSound`, the
@@ -546,6 +546,12 @@ down, to a level) read `do:` and labels for all of them.
   a new shortcut (`shortcuts://create-shortcut`). Cancel does nothing more;
   where nothing can be shown — the command line — the steps are the failure's
   detail.
+- **CPU** (`cpu`): the first live key, for keypads with screens only
+  (`needsDisplay`). `HostCPUSampler` reads the kernel's tick counts
+  (`host_statistics`, `HOST_CPU_LOAD_INFO`) and `CPUTicks.load(since:)` gives
+  the share of time busy since the last look, all cores together;
+  `liveInterval` asks for that every second. Pressing it fires at once and
+  opens Activity Monitor, or brings it forward.
 
 ## Not yet
 

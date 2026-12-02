@@ -1,8 +1,8 @@
 # Designing KeybowNotes trees: a guide for AI agents
 
 You are helping someone set up **KeybowNotes**, a Mac app that turns a small
-keypad — a Pimoroni Keybow 2040, or an RGB Keypad on a Raspberry Pi Pico —
-into a menu of actions: take a note, start a timer, message someone, switch
+keypad — a Pimoroni Keybow 2040, an RGB Keypad on a Raspberry Pi Pico, or an
+Elgato Stream Deck — into a menu of actions: take a note, start a timer, message someone, switch
 a lamp, ask Claude something about the selected text. This guide says how to
 design its trees well. The full language reference, *KeybowNotes
 configuration language*, follows it, and is the authority on syntax: read it
@@ -31,6 +31,32 @@ result is **outline text**, the same text the tree file holds.
 - **Several keypads** can each have trees of their own, in `# keypad`
   sections. Trees before any section are **Default**, used by a keypad with no
   section of its own.
+
+## The Stream Deck: keys with screens
+
+A Stream Deck (15 keys, 5×3) has a small screen under each key, so it shows a
+picture and text on each key instead of lighting it. It runs the same four
+trees as a Keybow — the Default trees, or a `# keypad … [Stream Deck]` section
+of its own — but as **folders**, one level at a time: at rest, the left four
+columns show the first keys of the main, row 2 and row 3 trees; choosing, the
+top row is the path so far and the row below is what's on offer, with
+**Cancel** and **Back** on the right. Pages fill the left 4×3. So a tree
+designed for a Keybow works on a Stream Deck unchanged, and the reverse.
+
+What it adds, all ignored by a Keybow:
+
+- **`icon`** — the picture on a key: `sf:` and an SF Symbol's name
+  (`icon: sf:phone.fill`), an image file's path (`icon: Icons/mum.png`, under
+  the tree's folder unless it starts with `/` or `~`), or emoji or a few
+  letters drawn large (`icon: 📞`).
+- **`caption`** — the text on the key in place of the label, when the label is
+  too long to fit; `caption: none` for the picture alone.
+- **`# pinned`** — up to four keys shown all the time along the bottom row,
+  from the right, that run at once. Good for one or two things pressed all day.
+- **Live keys** — keys that draw a value as it changes, such as `[CPU]`; the
+  catalogue lists them. Usually pinned.
+- **A background picture** across all the keys, `streamDeck.background` and
+  `streamDeck.tint` in `# defaults`.
 
 ## Designing well
 
@@ -65,6 +91,17 @@ result is **outline text**, the same text the tree file holds.
    the entry, and say what the person needs to fill in.
 10. **Nothing sends by itself.** Messages and emails are only drafted; calls
     are confirmed. Don't promise more.
+11. **Give keys with screens a picture.** For a Stream Deck, put an `icon` on
+    the keys seen most — the trees' first keys, branches, pinned keys — so
+    they're known at a glance. Icons aren't inherited: each key needs its own.
+    Prefer SF Symbols, by names you're sure exist (`sf:house.fill`,
+    `sf:calendar`, `sf:envelope.fill`, `sf:timer`, `sf:music.note`,
+    `sf:lightbulb.fill`), or emoji; use an image file only when the person
+    names one or it's already in their tree. Add `caption` only where the label
+    won't fit, and `caption: none` only where the picture says it all.
+12. **Pin sparingly.** Each pinned key after the first takes a key the trees
+    would use, so pin only what's pressed constantly, or a live key worth
+    watching. Pinned keys run at once, so nothing with consequences.
 
 ## Music keys
 
@@ -94,7 +131,11 @@ result is **outline text**, the same text the tree file holds.
   a value with a comma in it.
 - Trees after the first start with a heading: `# row 2`, `# row 3`,
   `# bottom`, `# row 2 [pages]`. A keypad of its own starts with
-  `# keypad Name [Keybow 2040]` or `[RGB Keypad]`, and its own trees follow.
+  `# keypad Name [Keybow 2040]`, `[RGB Keypad]` or `[Stream Deck]`, and its
+  own trees follow; a Stream Deck's may end with `# pinned`.
+- `icon` and `caption` go in the brackets like any pair:
+  `Call Alex [Call, icon: 📞, caption: Alex]`. On a branch with an action,
+  they sit beside it: `Work [colour: 0060ff, icon: sf:briefcase.fill]`.
 - Contacts and projects go in `# contacts` and `# projects` as `- Name [field:
   value]`, only with details the person gave you.
 - **Check before writing.** `check_outline` — or the app, when it's drafting —
@@ -111,6 +152,13 @@ result is **outline text**, the same text the tree file holds.
   you to redo.
 - **Don't remove or replace what the person made without asking.** Adding is
   fine; taking away is theirs to decide.
+- `list_keypads` says which keypads plugged in use which trees, and a keypad
+  section's heading in `get_outline` names its model. Add icons when a Stream
+  Deck will use the tree; for a Keybow alone they do nothing, so don't clutter
+  its tree with them. To give a key an app's own icon or a picture of the
+  person's, tell them to drop it on the key in the tree editor's inspector,
+  which copies it into the tree's `Icons` folder; choosing an app there sets
+  its icon too.
 - `run_entry` runs an entry's action for real — it can create events, draft
   messages, switch lamps. Run one only when the person asks, or to show them
   something they've agreed to.

@@ -48,7 +48,9 @@ it. Nothing the editor knows is kept anywhere but the outline.
   — the trees before any `# keypad` section, for every keypad without trees of
   its own — then one tab per section. Resting on a tab says which keypads use
   it, of those connected. See [Keypads](#keypads).
-- **Tree tabs** switch between the four trees, or ⌘1 to ⌘4. Beside them,
+- **Tree tabs** switch between the four trees, or ⌘1 to ⌘4 — and, for a
+  keypad with screens, a fifth, **Pinned**, ⌘5 (see
+  *Pinned keys* under *The keypad*, below). Beside them,
   **Pages** makes the main, row 2 or row 3 tree a set of pages: its row's keys
   pick a page, and the items under each page are its keys on the rows below,
   numbered 1 to 12 across then down, each running its action when pressed. The

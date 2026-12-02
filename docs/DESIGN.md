@@ -5,8 +5,8 @@
 and Messages questions.
 
 A Pimoroni Keybow 2040 (4×4 illuminated mechanical keypad, RP2040) — or
-Pimoroni's RGB Keypad Base on a Raspberry Pi Pico, or several of either — drives
-a Mac menu-bar app. Four key presses walk a four-level category tree; a HUD overlay
+Pimoroni's RGB Keypad Base on a Raspberry Pi Pico, an Elgato Stream Deck, or
+several of any — drives a Mac menu-bar app. Four key presses walk a four-level category tree; a HUD overlay
 shows the path so far and the options for the next row; the fourth press runs an
 action — usually creating a note, but also reminders, events, messages and more.
 
@@ -15,10 +15,11 @@ action — usually creating a note, but also reminders, events, messages and mor
 ## 1. Architecture
 
 ```
-Keybow 2040 ──USB CDC (data port)── Mac app ──┬── AppleScript ── Notes, Mail
-   CircuitPython                    Swift     ├── EventKit ───── Calendar, Reminders
-   16 keys + RGB LEDs               overlay   ├── URL ───────── Messages, 3rd-party apps
-                                              └── shortcuts ─── anything else
+Keybow 2040 ──USB CDC (data port)──┐
+   CircuitPython                   ├─ Mac app ──┬── AppleScript ── Notes, Mail
+   16 keys + RGB LEDs              │  Swift     ├── EventKit ───── Calendar, Reminders
+Stream Deck ──USB HID──────────────┘  overlay   ├── URL ───────── Messages, 3rd-party apps
+   15 keys with screens                         └── shortcuts ─── anything else
 ```
 
 **The Mac owns all state and logic.** The firmware reports key events and obeys
@@ -30,10 +31,10 @@ editable config file, rather than something reflashed onto the device.
 | Part | Technology |
 |---|---|
 | Firmware | CircuitPython on Keybow 2040 or RGB Keypad Base (Pimoroni's `pmk` library), one `code.py` for both |
-| Transport | USB CDC serial, on the **data** port, with the console left free for debugging |
+| Transport | USB CDC serial, on the **data** port, with the console left free for debugging; a Stream Deck over USB HID |
 | Mac app | Swift / SwiftUI, universal binary, minimum macOS 15 (Sequoia), menu-bar agent (`LSUIElement`) |
-| Config | JSON on disk, reloaded when it changes |
-| Modules | Auxiliary features — the stopwatch — as separate Swift targets behind one interface in KeybowKit; see [MODULES.md](MODULES.md) |
+| Config | An outline, `tree.md`, compiled to JSON in memory as it loads and whenever it changes (§4) |
+| Modules | Features beyond the built-in actions — the stopwatch, Claude, Home Assistant, the calendar, Spaces and windows, system controls, the CPU key and more — as separate Swift targets behind one interface in KeybowKit; see [MODULES.md](MODULES.md) |
 
 Not sandboxed, and not distributed through the App Store: AppleScript automation
 makes sandboxing impractical.
@@ -228,7 +229,10 @@ and told apart by serial number. They need no setting up, so Set Up a Keypad
 and the troubleshooter leave them out (`KeypadDevice.Model.boards`). Elgato's
 own app draws on the keys too; when it's open, the app logs that. A
 development build given `KEYBOW_KEYPADS=streamdeck` takes only the Stream Decks,
-and can run beside the installed app.
+and can run beside the installed app; one given `KEYBOW_NO_KEYPADS=1` takes no
+keypads at all, for looking at its windows (on a made-up tree, with
+`--config`). Either keeps its own state, and the agents' bridge, which finds
+the app by its bundle ID, never reaches it.
 
 ---
 
@@ -366,6 +370,20 @@ mouse, joins all Spaces and floats over full-screen apps. Defaults to the screen
 with the cursor; a setting allows the main display or a specific one, falling back
 to the cursor's screen when that display is absent.
 
+**It shows on the Space in use.** Joining all Spaces isn't enough on its own:
+
+- macOS doesn't carry a fully transparent window to a new Space, so a faded
+  overlay is ordered out rather than left at no opacity, and `show()` orders it
+  in every time. A counter, not a pending task, tells a fade that finishes
+  after the overlay was shown again to leave it alone.
+- On `NSWorkspace.activeSpaceDidChangeNotification`, an overlay that's up is
+  brought along.
+- macOS can still pin the panel to one desktop while it asks for every Space;
+  ordering it front, hiding it or setting its collection behaviour again don't
+  undo that. So when it isn't on the active Space, `show()` and the Space
+  observer move it there, then a run-loop turn later ask for every Space
+  again.
+
 ---
 
 ## 4. Config file
@@ -448,8 +466,11 @@ it is written.
     "main":   [ … ],   // row 1 down
     "row2":   [ … ],   // row 2 down
     "row3":   [ … ],   // row 3 down
-    "bottom": [ … ]    // row 4 up
-  }
+    "bottom": [ … ],   // row 4 up
+    "pinned": [ … ]    // up to four keys a Stream Deck always shows
+  },
+  "pages": { … },      // trees that are pages
+  "keypads": [ { "name": "Desk", "model": "streamdeck", "trees": { … } } ]
 }
 ```
 
@@ -763,7 +784,7 @@ should explain a refusal rather than failing silently.
 | Files on removable volumes | *Set Up a Keypad…*: reading a keypad's drive, and writing CircuitPython and the firmware to it. Asked for when the setup window first looks |
 | Automation (being controlled) | AppleScript, Shortcuts' *Run AppleScript* and the MCP server: macOS asks, once per app, whether it may control KeybowNotes |
 | Network (Anthropic API), drafting | *Design with Claude…*: the description, and — as Settings → Privacy allows — the tree file, the names of apps and shortcuts, Home Assistant's entities, and as much of the Music library as Claude asks for and is shared, go to `api.anthropic.com` with the person's key |
-| Accessibility | `text.insert`: pressing ⌘V in the app in front. `text.insertDirect`: setting the selected text, or typing. `{{selection}}`: reading the selected text, and sending ⌘C to apps that won't share it. `window`: moving and sizing the window in front. Asked for when first needed, or from Settings → Privacy |
+| Accessibility | `text.insert`: pressing ⌘V in the app in front. `text.insertDirect`: setting the selected text, or typing. `{{selection}}`: reading the selected text, and sending ⌘C to apps that won't share it. `window`: moving and sizing the window in front. `spaces`: switching desktops through Mission Control. Asked for when first needed, or from Settings → Privacy |
 
 `url.open`, `clipboard.copy` and `maps.search` need nothing. `clock.timer` needs
 a helper shortcut, *KeybowNotes Timer*, that the person makes once in Shortcuts:
@@ -779,12 +800,11 @@ from template values.
 
 ## 8. Open questions
 
-1. **Prompted input.** Should a template be able to ask for a value before acting,
-   e.g. a text field in the overlay? It would make templates far more useful, but
-   turns the overlay from display-only into something focus-stealing. Syntax
-   `{{?Label}}` is reserved for it. **Not in the first version.**
-2. **Multiple actions per leaf** — e.g. create a note *and* a reminder linking to
-   it. Plausible later; one action per leaf for now.
+1. ~~Prompted input~~ — the `ask` module asks for something to be typed and
+   hands it on as `{{answer}}`; see CONFIG-LANGUAGE.md. `{{?Label}}` stays
+   reserved.
+2. ~~Multiple actions per leaf~~ — a key's **steps** run one after another,
+   with conditions; see §5 and CONFIG-LANGUAGE.md, *Steps*.
 3. ~~Tree editor UI~~ — specified in [TREE-EDITOR.md](TREE-EDITOR.md) and being built.
 4. **Per-node Notes account**, once more than one account is in play.
 
@@ -792,7 +812,7 @@ from template values.
 
 1. ✅ Firmware: keys and LEDs over the data port, with the protocol above.
 2. ✅ Serial connection and reconnect handling (`KeybowKit`).
-3. Overlay: path display, next-row options, cancel and commit behaviour.
+3. ✅ Overlay: path display, next-row options, cancel and commit behaviour.
 4. ✅ Config loading, tree navigation, side trees, outline converter.
 5. ✅ Actions: all eight types, run against the real apps.
 6. ✅ Template engine and parameters, including `{{clipboard}}` and `{{frontApp}}`.
@@ -801,4 +821,6 @@ from template values.
 9. ✅ EventKit for Calendar and Reminders.
 10. ✅ Settings window: overlay screen, timings, key brightness, default calendar and list, config file, open at login.
 11. ✅ Outline language version 3: square brackets, `key: value` pairs, sections; the outline becomes the source of truth.
-12. The tree editor, in the phases set out in [TREE-EDITOR.md](TREE-EDITOR.md).
+12. ✅ The tree editor, phases 1–6 of [TREE-EDITOR.md](TREE-EDITOR.md); mirroring on the Keybow is next.
+13. ✅ Steps: several actions for a key, with conditions.
+14. ✅ The Stream Deck: the trees as folders, icons, pinned and live keys, a background picture.

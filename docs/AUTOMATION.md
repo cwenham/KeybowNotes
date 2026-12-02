@@ -12,7 +12,10 @@ All of them work the same way underneath:
 - **An entry is named by its labels** from the top of its tree, separated by
   slashes: `Window Management/Left Screen`. A label is matched whatever its
   case; a key's number, 1 to 4, works in place of a label.
-- **A tree** is `main`, `row 2`, `row 3` or `bottom`; **a keypad** is
+- **A tree** is `main`, `row 2`, `row 3` or `bottom` — or `pinned`, for the
+  keys a Stream Deck always shows, in AppleScript and the MCP tools; Shortcuts'
+  *Get Keypad Tree* offers the four, and *Run Keypad Entry* lists pinned keys
+  with the rest. **A keypad** is
   `Default`, or a keypad section's name, model or board ID. Left out, they're
   the main tree of the trees the keypad that's plugged in uses.
 - **Entries are written as the outline writes them:** `Desk lamp [Home,

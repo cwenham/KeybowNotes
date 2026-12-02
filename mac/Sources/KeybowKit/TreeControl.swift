@@ -47,7 +47,7 @@ public enum TreeControl {
         case "2": return .row2
         case "3": return .row3
         case "4": return .bottom
-        default: throw Problem("“\(name)” isn't a tree: main, row 2, row 3 or bottom.")
+        default: throw Problem("“\(name)” isn't a tree: main, row 2, row 3, bottom or pinned.")
         }
     }
 

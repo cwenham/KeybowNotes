@@ -130,13 +130,18 @@ public struct KeyRenderer {
             }
         }
         // A line across, as high as the mark: 2 pixels on a 72-pixel key,
-        // sitting at the top at 100%.
+        // sitting at the top at 100%, edged in a light pixel above and below
+        // so it shows on a red fill too.
         if let mark = reading.mark {
             let thickness = max(2, (side / 36).rounded())
+            let edge = max(1, (thickness / 2).rounded())
+            let y = ((side - thickness) * CGFloat(mark)).rounded()
+            NSColor(white: 0.92, alpha: 0.9).setFill()
+            CGRect(x: 0, y: y - edge, width: side, height: thickness + edge * 2).fill()
             let colour = LiveKeyReading.markColour
             NSColor(srgbRed: CGFloat(colour.red) / 255, green: CGFloat(colour.green) / 255,
                     blue: CGFloat(colour.blue) / 255, alpha: 1).setFill()
-            CGRect(x: 0, y: ((side - thickness) * CGFloat(mark)).rounded(), width: side, height: thickness).fill()
+            CGRect(x: 0, y: y, width: side, height: thickness).fill()
         }
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.7)

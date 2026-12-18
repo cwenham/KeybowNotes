@@ -31,6 +31,7 @@ bar or the outline directly.
 | Read files the tree names, beside its templates | `ModuleHost.templatesFolder` |
 | Add **settings** to the Settings window — a page of its own — secrets kept in the Keychain | `manifest.settings`, `manifest.symbol`, `ModuleHost.setting` / `secret` |
 | **Show something on screen** until it's dismissed, with OK and Cancel — OK saying what it does, if need be — and a field to type in | `ModuleHost.display(_:)`, `ModuleDisplay.okTitle`, `ModuleDisplay.Field` |
+| **Show readings that explain themselves**: a note on each, shown under them while it's pointed at | `ExplainedReadings` → `ModuleDisplay.Content.fragment` |
 | Take a **template or text** whole, like Copy | `ModuleActionType.takesText` |
 | Offer **choices for a field** in the tree editor — what's there to control, following the other fields | `ModuleField.offersChoices`, `choices(for:type:fields:)` |
 | Show only the **fields that apply** to the action as it's set up | `shownFields(type:fields:)` |
@@ -562,8 +563,16 @@ down, to a level) read `do:` and labels for all of them.
   `powermetrics`' thermal levels. `glance()` is the key's part, under a
   millisecond; `snapshot()` everything, about 10 ms. `ThermalSnapshot.throttling`
   is the most any limit takes away — speed, scheduler time or CPUs — and the
-  reading's `mark`, a dark red line across the key at that height. Pressing
-  it shows `snapshot()` through `ModuleHost.display`, fading after 30 s.
+  reading's `mark`, a dark red line across the key at that height, edged in
+  light so it shows on a red fill. Pressing it shows `snapshot()` as
+  `ExplainedReadings` through `ModuleHost.display`, fading 30 s after it
+  opens or 8 s after the pointer leaves it. That adds `powermetrics`' CPU
+  Plimit (SMC `MSAc`; `powermetrics` keeps its keys back to front, `cASM`).
+  Its GPU Plimits are `MSAi` and `MSAg`, not yet told apart, so left out.
+  `ExplainedReadings` shows notes with CSS alone (`:has(:hover)`), as a
+  display runs no scripts; `DisplayWebView` follows the pointer itself
+  (`.activeAlways`), since WebKit does only in the key window unless scroll
+  bars are always shown, and pointing at a display holds its fade.
   Tested on an Intel iMac Pro; the Apple silicon keys are untried.
 
 ## Not yet

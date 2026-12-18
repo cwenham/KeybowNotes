@@ -80,6 +80,7 @@ final class DisplayController: NSObject, WKNavigationDelegate, WKUIDelegate, NST
                                  configuration: configuration)
         web.navigationDelegate = self
         web.uiDelegate = self
+        web.onHover = { [weak self] inside in self?.pointer(inside: inside) }
         web.setValue(false, forKey: "drawsBackground")
         web.underPageBackgroundColor = .clear
         background.addSubview(web)
@@ -197,6 +198,9 @@ final class DisplayController: NSObject, WKNavigationDelegate, WKUIDelegate, NST
         case .markdown(let text):
             return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">\(base)</head>"
                 + "<body><div id=\"keybow-content\">\(NotesHTML.from(markdown: text, links: true, tables: true))</div></body></html>"
+        case .fragment(let html):
+            return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">\(base)</head>"
+                + "<body><div id=\"keybow-content\">\(html)</div></body></html>"
         case .html(let document):
             // Its own styles come after these, so they win.
             if let head = document.range(of: "<head[^>]*>", options: [.regularExpression, .caseInsensitive]) {
@@ -304,6 +308,18 @@ final class DisplayController: NSObject, WKNavigationDelegate, WKUIDelegate, NST
     }
 
     // MARK: - Going away
+
+    /// It stays while it's being read: pointing at it holds the fade, and
+    /// leaving starts it again, a little sooner.
+    private func pointer(inside: Bool) {
+        guard let display, display.buttons.isEmpty, loaded else { return }
+        if inside {
+            fadeTask?.cancel()
+            fadeTask = nil
+        } else {
+            fade(after: min(display.fadeAfter, 8))
+        }
+    }
 
     private func fade(after seconds: TimeInterval) {
         fadeTask?.cancel()
@@ -466,5 +482,32 @@ final class DisplayPanel: NSPanel {
 
 /// A link or button works on the first click, though the panel isn't key.
 final class DisplayWebView: WKWebView {
+    /// Told when the pointer comes onto it (true) and leaves it (false).
+    var onHover: ((Bool) -> Void)?
+    private var following: NSTrackingArea?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// The pointer is followed even while the panel isn't key and the app
+    /// isn't active — nearly always, as a display never activates it — so
+    /// what's pointed at lights up, and `ExplainedReadings` shows its note.
+    /// WebKit follows it then only when scroll bars are always shown.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let following { removeTrackingArea(following) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        following = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        if event.trackingArea === following { onHover?(true) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        if event.trackingArea === following { onHover?(false) }
+    }
 }

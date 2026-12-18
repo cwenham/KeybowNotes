@@ -11,7 +11,8 @@ import KeybowKit
 /// the CPU back to cool it, a dark red line crosses the key as high as the
 /// share held back: none at all when it isn't. Pressing the key shows the
 /// sensors and limits in a small window — what `pmset -g therm` and
-/// `powermetrics --samplers smc` would say, without running them.
+/// `powermetrics --samplers smc` would say, without running them — each
+/// explained while it's pointed at.
 public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
     public static let id = "cpuTemperature"
     static let type = "cpuTemperature"
@@ -46,7 +47,7 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
 
     public func run(_ request: ModuleRequest, now: Date) async -> ActionOutcome {
         guard let host = lock.withLock({ self.host }) else { return .failure("Nothing here can show it") }
-        let shown = ModuleDisplay(content: .markdown(Self.details(sensors.snapshot())), fadeAfter: 30)
+        let shown = ModuleDisplay(content: .fragment(Self.details(sensors.snapshot()).html), fadeAfter: 30)
         // It fades by itself: nothing to wait for.
         Task { _ = await host.display(shown) }
         return .quiet
@@ -88,50 +89,104 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
 
     // MARK: - The window
 
-    /// The sensors and limits, as a short Markdown page.
-    static func details(_ snapshot: ThermalSnapshot) -> String {
+    /// The sensors and limits, each with a note on what it means that shows
+    /// while it's pointed at.
+    static func details(_ snapshot: ThermalSnapshot) -> ExplainedReadings {
         func celsius(_ value: Double) -> String { String(format: "%.1f °C", value) }
-        func rpm(_ value: Double) -> String { "\(Int(value.rounded()).formatted()) rpm" }
+        func whole(_ value: Double) -> String { Int(value.rounded()).formatted() }
 
-        var lines = ["### CPU temperature", ""]
-        var headline: [String] = []
-        if let die = snapshot.cpuDie { headline.append("**Die \(celsius(die))**") }
-        if let hottest = snapshot.hottestCore { headline.append("hottest core \(celsius(hottest))") }
-        if headline.isEmpty { headline.append("**No temperature sensors found**") }
-        lines.append(headline.joined(separator: " · "))
-        lines.append("")
+        var page = ExplainedReadings(title: "CPU temperature", hint: "Point at a reading to see what it means.")
+        var headline: [ExplainedReadings.Part] = []
+        if let die = snapshot.cpuDie {
+            headline.append(.init("Die \(celsius(die))", bold: true, note: Notes.die))
+        }
+        if let hottest = snapshot.hottestCore {
+            headline.append(.init("hottest core \(celsius(hottest))", note: Notes.hottestCore))
+        }
+        if headline.isEmpty { headline.append(.init("No temperature sensors found", bold: true)) }
+        page.line(headline)
         let throttling = snapshot.throttling
-        lines.append(throttling > 0
-            ? "**Throttled \(Int((throttling * 100).rounded()))%**"
-            : "Not throttled")
-        lines.append("")
+        page.line([throttling > 0
+            ? .init("Throttled \(Int((throttling * 100).rounded()))%", bold: true, note: Notes.throttled)
+            : .init("Not throttled", note: Notes.throttled)])
 
-        var rows: [(String, String)] = []
-        if let speed = snapshot.speedLimit { rows.append(("CPU speed limit", "\(speed)%")) }
-        if let scheduler = snapshot.schedulerLimit { rows.append(("Scheduler limit", "\(scheduler)%")) }
+        if let speed = snapshot.speedLimit { page.row("CPU speed limit", "\(speed)%", note: Notes.speedLimit) }
+        if let scheduler = snapshot.schedulerLimit {
+            page.row("Scheduler limit", "\(scheduler)%", note: Notes.schedulerLimit)
+        }
         if let available = snapshot.availableCPUs {
-            rows.append(("CPUs available", snapshot.totalCPUs.map { "\(available) of \($0)" } ?? "\(available)"))
+            page.row("CPUs available", snapshot.totalCPUs.map { "\(available) of \($0)" } ?? "\(available)",
+                     note: Notes.availableCPUs)
         }
-        rows.append(("Thermal warning", snapshot.warningLevel.map(warning) ?? "None recorded"))
-        rows.append(("Thermal state", state(snapshot.thermalState)))
-        if let gpu = snapshot.gpuDie { rows.append(("GPU die", celsius(gpu))) }
+        page.row("Thermal warning", snapshot.warningLevel.map(warning) ?? "None recorded", note: Notes.warning)
+        page.row("Thermal state", state(snapshot.thermalState), note: Notes.thermalState)
+        if let plimit = snapshot.cpuPlimit { page.row("CPU Plimit", String(format: "%.2f", plimit), note: Notes.plimit) }
+        if let gpu = snapshot.gpuDie { page.row("GPU die", celsius(gpu), note: Notes.gpuDie) }
         for (index, fan) in snapshot.fans.enumerated() {
-            var text = rpm(fan.rpm)
-            if let minimum = fan.minimum, let maximum = fan.maximum {
-                text += " (\(Int(minimum.rounded()).formatted())–\(Int(maximum.rounded()).formatted()))"
-            }
-            rows.append((snapshot.fans.count == 1 ? "Fan" : "Fan \(index + 1)", text))
+            var text = "\(whole(fan.rpm)) rpm"
+            if let minimum = fan.minimum, let maximum = fan.maximum { text += " (\(whole(minimum))–\(whole(maximum)))" }
+            page.row(snapshot.fans.count == 1 ? "Fan" : "Fan \(index + 1)", text, note: Notes.fan)
         }
-        if let level = snapshot.cpuThermalLevel { rows.append(("CPU thermal level", "\(level)")) }
-        if let level = snapshot.gpuThermalLevel { rows.append(("GPU thermal level", "\(level)")) }
-        if let level = snapshot.ioThermalLevel { rows.append(("IO thermal level", "\(level)")) }
+        if let level = snapshot.cpuThermalLevel { page.row("CPU thermal level", "\(level)", note: Notes.cpuLevel) }
+        if let level = snapshot.gpuThermalLevel { page.row("GPU thermal level", "\(level)", note: Notes.gpuLevel) }
+        if let level = snapshot.ioThermalLevel { page.row("IO thermal level", "\(level)", note: Notes.ioLevel) }
         if !snapshot.cores.isEmpty {
-            rows.append(("Cores", snapshot.cores.map { "\(Int($0.rounded()))" }.joined(separator: " · ") + " °C"))
+            page.row("Cores", snapshot.cores.map { "\(Int($0.rounded()))" }.joined(separator: " · ") + " °C",
+                     note: Notes.cores)
         }
-        lines.append("| Reading | Now |")
-        lines.append("|---|---|")
-        for (name, value) in rows { lines.append("| \(name) | \(value) |") }
-        return lines.joined(separator: "\n")
+        return page
+    }
+
+    /// What each reading means, shown while it's pointed at.
+    enum Notes {
+        static let die = """
+            The temperature of the processor's silicon, from its own sensor: what the key shows. \
+            A CPU slows itself down if it nears its maximum, about 100 °C for most Intel chips.
+            """
+        static let hottestCore = "The hottest of the cores' own sensors, each listed under Cores."
+        static let throttled = """
+            How much macOS is holding the CPU back to cool it: the biggest cut made by the CPU speed limit, \
+            the scheduler limit or the CPUs available. This is the dark red line on the key. \
+            The SMC's own CPU Plimit isn't counted.
+            """
+        static let speedLimit = """
+            The share of its full speed macOS lets the CPU run at, to keep it cool or within its power. \
+            100% is no limit. pmset -g therm calls it CPU_Speed_Limit.
+            """
+        static let schedulerLimit = """
+            The share of the time macOS lets work run on the CPU; below 100% it makes the CPU idle \
+            for the rest, to cool it. pmset calls it CPU_Scheduler_Limit.
+            """
+        static let availableCPUs = """
+            How many of the CPU's threads (logical cores) macOS lets work run on. Fewer than all means \
+            some are being rested to cool down. pmset calls it CPU_Available_CPUs.
+            """
+        static let warning = """
+            The warning macOS raises when the Mac is too hot: Normal, Danger or Crisis. \
+            None recorded means it hasn't raised one since the Mac started.
+            """
+        static let thermalState = """
+            How hot macOS tells apps the Mac is, so they can do less: Nominal, Fair (warm, fine), \
+            Serious or Critical (apps should cut back).
+            """
+        static let plimit = """
+            How far the SMC — the chip that runs the fans and sensors — is limiting the CPU's \
+            performance, in performance steps (P-states). 0 is no limit. It's separate from macOS's \
+            limits above, so it isn't counted in Throttled. powermetrics shows the same number.
+            """
+        static let gpuDie = "The graphics processor's temperature, from its own sensor."
+        static let fan = """
+            How fast the fan is turning, with the slowest and fastest the SMC lets it run in brackets. \
+            The SMC speeds it up as the Mac warms.
+            """
+        static let cpuLevel = """
+            The heat pressure on the CPU, as the SMC reports it to macOS's power management, which \
+            sets the limits above from it. Apple doesn't publish the scale: higher is hotter, so \
+            compare it with itself over time. powermetrics shows the same number.
+            """
+        static let gpuLevel = "The same heat pressure, for the graphics processor."
+        static let ioLevel = "The same heat pressure, for the chips that handle storage and other input and output."
+        static let cores = "Each core's own temperature sensor, in order."
     }
 
     static func warning(_ level: Int) -> String {

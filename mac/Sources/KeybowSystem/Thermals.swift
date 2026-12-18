@@ -24,6 +24,9 @@ public struct ThermalSnapshot: Equatable, Sendable {
     public var cores: [Double] = []
     public var gpuDie: Double?
     public var fans: [Fan] = []
+    /// How far the SMC is limiting the CPU, in performance steps: what
+    /// `powermetrics` calls its "CPU Plimit". 0 for no limit.
+    public var cpuPlimit: Double?
 
     // From the power manager: `pmset -g therm`.
     /// Percent of full speed the CPU may run at.
@@ -93,6 +96,7 @@ public struct MacThermalSensors: ThermalSensors {
         snapshot.cores = cores()
         snapshot.gpuDie = first(of: Self.gpuDieKeys)
         snapshot.fans = fans()
+        snapshot.cpuPlimit = smc.number(Self.cpuPlimitKey)
         snapshot.cpuThermalLevel = Self.sysctl("machdep.xcpm.cpu_thermal_level")
         snapshot.gpuThermalLevel = Self.sysctl("machdep.xcpm.gpu_thermal_level")
         snapshot.ioThermalLevel = Self.sysctl("machdep.xcpm.io_thermal_level")
@@ -109,6 +113,10 @@ public struct MacThermalSensors: ThermalSensors {
     /// CPU sensors on Apple silicon, whose die is the hottest of them.
     static let appleSiliconCPUKeys = ["Tp01", "Tp05", "Tp09", "Tp0D", "Tp0H", "Tp0L", "Tp0P", "Tp0T", "Tp0X", "Tp0b",
                                       "Tp0f", "Tp0j", "Te05", "Te0L", "Te0P", "Te0S"]
+    /// The CPU's performance limit, as `powermetrics` reads it (it keeps its
+    /// keys back to front: "cASM"). Its GPU limits are "MSAi" and "MSAg",
+    /// but which is which isn't yet certain, so they're left out.
+    static let cpuPlimitKey = "MSAc"
     static let gpuDieKeys = ["TG0D", "TG0P", "Tg05", "Tg0D", "Tg0L", "Tg0T"]
 
     /// A temperature a sensor could give: some keys hold an offset or a

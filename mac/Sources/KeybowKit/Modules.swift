@@ -454,6 +454,10 @@ public struct ModuleDisplay: Equatable, Sendable {
         case markdown(String)
         /// A document of its own, shown as a web page would be.
         case html(String)
+        /// HTML of a module's own making, laid out as Markdown is — in the
+        /// display's styles, sized to what's in it — rather than as a page:
+        /// `ExplainedReadings`, for one.
+        case fragment(String)
     }
 
     public enum Button: String, CaseIterable, Sendable {

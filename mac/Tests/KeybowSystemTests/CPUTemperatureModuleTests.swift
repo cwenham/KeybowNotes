@@ -68,6 +68,7 @@ final class CPUTemperatureModuleTests: XCTestCase {
         sensors.cores = [72, 74]
         sensors.fans = [.init(rpm: 1199.6, minimum: 1100, maximum: 3000), .init(rpm: 3000)]
         sensors.cpuThermalLevel = 172
+        sensors.cpuPlimit = 10.609
         let module = CPUTemperatureModule(sensors: FakeSensors(now: sensors))
         let host = MemoryModuleHost()
         module.start(host: host)
@@ -75,15 +76,18 @@ final class CPUTemperatureModuleTests: XCTestCase {
         XCTAssertTrue(module.firesAtOnce(request))
         _ = await module.run(request, now: start)
         for _ in 0..<50 where host.displayed.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
-        guard case .markdown(let text)? = host.displayed.first?.content else { return XCTFail("nothing shown") }
-        XCTAssertTrue(text.contains("**Die 73.2 °C** · hottest core 74.0 °C"), text)
-        XCTAssertTrue(text.contains("**Throttled 20%**"), text)
-        XCTAssertTrue(text.contains("| CPU speed limit | 80% |"), text)
-        XCTAssertTrue(text.contains("| CPUs available | 16 of 16 |"), text)
-        XCTAssertTrue(text.contains("| Thermal warning | None recorded |"), text)
-        XCTAssertTrue(text.contains("| Fan 1 | 1,200 rpm (1,100–3,000) |"), text)
-        XCTAssertTrue(text.contains("| CPU thermal level | 172 |"), text)
-        XCTAssertTrue(text.contains("| Cores | 72 · 74 °C |"), text)
+        guard case .fragment(let html)? = host.displayed.first?.content else { return XCTFail("nothing shown") }
+        XCTAssertTrue(html.contains("<b>Die 73.2 °C</b>"), html)
+
+        let page = CPUTemperatureModule.details(sensors)
+        XCTAssertEqual(page.lines.map { $0.map(\.text) }, [["Die 73.2 °C", "hottest core 74.0 °C"], ["Throttled 20%"]])
+        let rows = page.rows.map { "\($0.name): \($0.value)" }
+        XCTAssertEqual(rows, ["CPU speed limit: 80%", "Scheduler limit: 100%", "CPUs available: 16 of 16",
+                              "Thermal warning: None recorded", "Thermal state: Nominal", "CPU Plimit: 10.61",
+                              "Fan 1: 1,200 rpm (1,100–3,000)", "Fan 2: 3,000 rpm", "CPU thermal level: 172",
+                              "Cores: 72 · 74 °C"])
+        XCTAssertTrue(page.rows.allSatisfy { $0.note != nil }, "every reading is explained")
+        XCTAssertNotNil(page.note(for: "Throttled 20%"))
     }
 
     func testTheKeywordsCompileAndItNeedsAScreen() throws {
@@ -111,6 +115,7 @@ final class CPUTemperatureModuleTests: XCTestCase {
         let float = withUnsafeBytes(of: Float(3018.79).bitPattern.littleEndian) { Array($0) }
         XCTAssertEqual(SMC.decode(float, type: type("flt ")) ?? 0, 3018.79, accuracy: 0.01)
         XCTAssertEqual(SMC.decode([2], type: type("ui8 ")), 2)
+        XCTAssertEqual(SMC.decode([0x0A, 0x9B], type: type("fp88")) ?? 0, 10.61, accuracy: 0.01, "a CPU Plimit")
         XCTAssertNil(SMC.decode([1, 2], type: type("hex_")))
     }
 
@@ -136,7 +141,13 @@ final class CPUTemperatureModuleTests: XCTestCase {
         clock = .now
         let full = sensors.snapshot()
         print("Snapshot: \(ContinuousClock.now - clock)")
-        print(CPUTemperatureModule.details(full))
+        let page = CPUTemperatureModule.details(full)
+        for line in page.lines { print(line.map(\.text).joined(separator: " · ")) }
+        for row in page.rows { print("\(row.name): \(row.value)") }
+        // KEYBOW_DETAILS_HTML=<file>: the window's page, to look at.
+        if let path = ProcessInfo.processInfo.environment["KEYBOW_DETAILS_HTML"] {
+            try page.html.write(toFile: path, atomically: true, encoding: .utf8)
+        }
         XCTAssertNotNil(first.cpuDie ?? first.hottestCore)
     }
 }

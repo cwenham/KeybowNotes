@@ -128,6 +128,8 @@ public final class SMC: @unchecked Sendable {
         switch type {
         case tag("sp78"):   // Signed, 8 fraction bits: temperatures on Intel Macs.
             return big(2).map { Double(Int16(bitPattern: UInt16($0))) / 256 }
+        case tag("fp88"):   // Unsigned, 8 fraction bits: the SMC's performance limits.
+            return big(2).map { Double($0) / 256 }
         case tag("fpe2"):   // Unsigned, 2 fraction bits: older fans.
             return big(2).map { Double($0) / 4 }
         case tag("flt "):   // A float, as the SMC keeps it: little-endian.

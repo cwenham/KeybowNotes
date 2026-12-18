@@ -67,6 +67,15 @@ final class KeyRendererTests: XCTestCase {
         XCTAssertTrue(lined(half, 36))
         XCTAssertFalse(lined(half, 34))
         XCTAssertFalse(lined(half, 37))
+        // Edged in light above and below, so it shows on red.
+        func light(_ image: CGImage, _ row: Int) -> Bool {
+            let (r, g, b) = pixel(image, 71, row)
+            return r > 200 && g > 200 && b > 200
+        }
+        XCTAssertTrue(light(half, 34))
+        XCTAssertTrue(light(half, 37))
+        XCTAssertFalse(light(half, 33))
+        XCTAssertFalse(light(half, 38))
         let top = try XCTUnwrap(renderer.image(face(1)))
         XCTAssertTrue(lined(top, 0), "100% is at the very top")
         XCTAssertTrue(lined(top, 1))

@@ -66,8 +66,8 @@ public struct ThermalSnapshot: Equatable, Sendable {
 }
 
 public protocol ThermalSensors: Sendable {
-    /// The CPU's temperature and the limits on it: quick enough to ask
-    /// every couple of seconds.
+    /// The CPU's temperature, its Plimit and the limits on it: quick enough
+    /// to ask every couple of seconds.
     func glance() -> ThermalSnapshot
     /// Everything there is to show.
     func snapshot() -> ThermalSnapshot
@@ -86,6 +86,8 @@ public struct MacThermalSensors: ThermalSensors {
         readLimits(into: &snapshot)
         snapshot.cpuDie = cpuDie()
         if snapshot.cpuDie == nil { snapshot.cores = cores() }
+        // For the window's graphs, which the key's readings fill.
+        snapshot.cpuPlimit = smc.number(Self.cpuPlimitKey)
         return snapshot
     }
 

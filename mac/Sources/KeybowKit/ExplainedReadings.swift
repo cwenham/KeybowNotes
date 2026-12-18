@@ -32,11 +32,19 @@ public struct ExplainedReadings: Equatable, Sendable {
         public var note: String?
     }
 
+    /// A picture between the lines and the table — a `StripChart`'s SVG —
+    /// with a note on the whole of it.
+    public struct Figure: Equatable, Sendable {
+        public var html: String
+        public var note: String?
+    }
+
     public var title: String
     /// Shown where the notes go while nothing with one is pointed at.
     public var hint: String
     public private(set) var lines: [[Part]] = []
     public private(set) var rows: [Row] = []
+    public private(set) var figures: [Figure] = []
 
     public init(title: String, hint: String) {
         self.title = title
@@ -46,6 +54,11 @@ public struct ExplainedReadings: Equatable, Sendable {
     /// A line over the table, its parts joined by " · ".
     public mutating func line(_ parts: [Part]) {
         lines.append(parts)
+    }
+
+    /// HTML of the module's own making, under the lines and over the table.
+    public mutating func figure(_ html: String, note: String? = nil) {
+        figures.append(Figure(html: html, note: note))
     }
 
     public mutating func row(_ name: String, _ value: String, note: String? = nil) {
@@ -76,6 +89,9 @@ public struct ExplainedReadings: Equatable, Sendable {
             }
             html += "<div>\(parts.joined(separator: " · "))</div>"
         }
+        for figure in figures {
+            html += "<div class=\"figure\"><div\(noted(figure.note))>\(figure.html)</div></div>"
+        }
         if !rows.isEmpty {
             html += "<table>"
             for row in rows {
@@ -94,6 +110,8 @@ public struct ExplainedReadings: Equatable, Sendable {
         html += """
             <style>
             .noted { cursor: default; }
+            .figure { margin: 0.5em 0 0.4em; line-height: 0; }
+            .figure > div { display: inline-block; }
             span.noted:hover, tr.noted:hover td { background: rgba(255,255,255,0.1); }
             span.noted { border-radius: 3px; }
             /* Under the table, as wide as what's over it: it never widens the page. */

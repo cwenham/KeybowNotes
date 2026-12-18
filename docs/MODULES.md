@@ -32,6 +32,7 @@ bar or the outline directly.
 | Add **settings** to the Settings window — a page of its own — secrets kept in the Keychain | `manifest.settings`, `manifest.symbol`, `ModuleHost.setting` / `secret` |
 | **Show something on screen** until it's dismissed, with OK and Cancel — OK saying what it does, if need be — and a field to type in | `ModuleHost.display(_:)`, `ModuleDisplay.okTitle`, `ModuleDisplay.Field` |
 | **Show readings that explain themselves**: a note on each, shown under them while it's pointed at | `ExplainedReadings` → `ModuleDisplay.Content.fragment` |
+| **Graph readings over time** in such a page: strips one above another, each on its own scale, a moment read by pointing at it | `StripChart`, `ExplainedReadings.figure` |
 | Take a **template or text** whole, like Copy | `ModuleActionType.takesText` |
 | Offer **choices for a field** in the tree editor — what's there to control, following the other fields | `ModuleField.offersChoices`, `choices(for:type:fields:)` |
 | Show only the **fields that apply** to the action as it's set up | `shownFields(type:fields:)` |
@@ -573,6 +574,11 @@ down, to a level) read `do:` and labels for all of them.
   display runs no scripts; `DisplayWebView` follows the pointer itself
   (`.activeAlways`), since WebKit does only in the key window unless scroll
   bars are always shown, and pointing at a display holds its fade.
+  Each key reading also goes into a `ThermalHistory` (the last 400, about
+  13 minutes, and the highest Plimit since launch), which the window graphs
+  with `StripChart`: die (20–100 °C, wider if it's hotter), speed limit
+  (0–100%) and Plimit (0 to the highest seen, up to a multiple of 5). The
+  history fills only while the key is on a Stream Deck.
   Tested on an Intel iMac Pro; the Apple silicon keys are untried.
 
 ## Not yet

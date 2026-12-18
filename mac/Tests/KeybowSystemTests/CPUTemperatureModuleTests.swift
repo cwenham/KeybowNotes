@@ -90,6 +90,51 @@ final class CPUTemperatureModuleTests: XCTestCase {
         XCTAssertNotNil(page.note(for: "Throttled 20%"))
     }
 
+    func testTheHistoryKeepsTheLast400AndTheHighestPlimit() {
+        var history = ThermalHistory()
+        for index in 0..<450 {
+            history.append(.init(time: start.addingTimeInterval(Double(index) * 2), cpuDie: 60,
+                                 speedLimit: 100, cpuPlimit: index == 10 ? 14 : 3))
+        }
+        XCTAssertEqual(history.samples.count, 400)
+        XCTAssertEqual(history.samples.first?.time, start.addingTimeInterval(100))
+        XCTAssertEqual(history.highestPlimit?.value, 14, "since launch, not just the last 400")
+        XCTAssertEqual(history.highestPlimit?.time, start.addingTimeInterval(20))
+        history.notice(14, at: start.addingTimeInterval(5000))
+        XCTAssertEqual(history.highestPlimit?.time, start.addingTimeInterval(20), "the first time it was seen")
+        history.notice(nil, at: start)
+        XCTAssertEqual(history.highestPlimit?.value, 14)
+    }
+
+    func testTheKeysReadingsFillTheGraphs() async throws {
+        var sensors = snapshot(speed: 90)
+        sensors.cpuPlimit = 11.3
+        let module = CPUTemperatureModule(sensors: FakeSensors(now: sensors))
+        let host = MemoryModuleHost()
+        module.start(host: host)
+        for second in stride(from: 0.0, to: 20, by: 2) {
+            _ = await module.reading(for: key, now: start.addingTimeInterval(second))
+        }
+        _ = await module.run(ModuleRequest(type: "cpuTemperature", fields: [:], labels: ["Heat"]),
+                             now: start.addingTimeInterval(20))
+        for _ in 0..<50 where host.displayed.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        guard case .fragment(let html)? = host.displayed.first?.content else { return XCTFail("nothing shown") }
+        XCTAssertTrue(html.contains("<svg class=\"strips\""), html)
+        XCTAssertTrue(html.contains(">CPU Plimit · 0–15</text>"), "scaled to the highest, rounded up")
+        XCTAssertTrue(html.contains(">CPU die · 20–100 °C</text>"))
+        XCTAssertTrue(html.contains(">CPU speed limit · 0–100%</text>"))
+        XCTAssertTrue(html.contains(">20 s ago</text>"), "the oldest, under the left edge")
+        let clock = CPUTemperatureModule.clock(start)
+        XCTAssertTrue(html.contains("<td>Highest CPU Plimit</td><td>11.30 at \(clock)</td>"), html)
+    }
+
+    func testAgo() {
+        XCTAssertEqual(CPUTemperatureModule.ago(12), "12 s ago")
+        XCTAssertEqual(CPUTemperatureModule.ago(200), "3 min 20 s ago")
+        XCTAssertEqual(CPUTemperatureModule.ago(780), "13 min ago")
+        XCTAssertEqual(CPUTemperatureModule.ago(3900), "1 h 5 min ago")
+    }
+
     func testTheKeywordsCompileAndItNeedsAScreen() throws {
         let registry = ModuleRegistry()
         registry.register(CPUTemperatureModule(sensors: FakeSensors(now: snapshot())), host: MemoryModuleHost())

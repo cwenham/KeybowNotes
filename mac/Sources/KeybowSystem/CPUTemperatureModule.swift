@@ -29,6 +29,7 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
     private let sensors: ThermalSensors
     private let lock = NSLock()
     private var host: ModuleHost?
+    private var history = ThermalHistory()
 
     public init(sensors: ThermalSensors = MacThermalSensors()) {
         self.sensors = sensors
@@ -47,7 +48,13 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
 
     public func run(_ request: ModuleRequest, now: Date) async -> ActionOutcome {
         guard let host = lock.withLock({ self.host }) else { return .failure("Nothing here can show it") }
-        let shown = ModuleDisplay(content: .fragment(Self.details(sensors.snapshot()).html), fadeAfter: 30)
+        let snapshot = sensors.snapshot()
+        let history = lock.withLock { () -> ThermalHistory in
+            self.history.notice(snapshot.cpuPlimit, at: now)
+            return self.history
+        }
+        let page = Self.details(snapshot, history: history, now: now)
+        let shown = ModuleDisplay(content: .fragment(page.html), fadeAfter: 30)
         // It fades by itself: nothing to wait for.
         Task { _ = await host.display(shown) }
         return .quiet
@@ -59,7 +66,9 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
 
     public func reading(for key: LiveKeySpec, now: Date) async -> LiveKeyReading? {
         guard key.type == Self.type else { return nil }
-        return Self.reading(sensors.glance())
+        let glance = sensors.glance()
+        lock.withLock { history.append(ThermalHistory.Sample(glance, at: now)) }
+        return Self.reading(glance)
     }
 
     public func standInReading(for key: LiveKeySpec) -> LiveKeyReading? {
@@ -91,7 +100,8 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
 
     /// The sensors and limits, each with a note on what it means that shows
     /// while it's pointed at.
-    static func details(_ snapshot: ThermalSnapshot) -> ExplainedReadings {
+    static func details(_ snapshot: ThermalSnapshot, history: ThermalHistory = ThermalHistory(),
+                        now: Date = Date()) -> ExplainedReadings {
         func celsius(_ value: Double) -> String { String(format: "%.1f °C", value) }
         func whole(_ value: Double) -> String { Int(value.rounded()).formatted() }
 
@@ -110,6 +120,8 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
             ? .init("Throttled \(Int((throttling * 100).rounded()))%", bold: true, note: Notes.throttled)
             : .init("Not throttled", note: Notes.throttled)])
 
+        if let chart = chart(history, now: now)?.svg, !chart.isEmpty { page.figure(chart, note: Notes.chart) }
+
         if let speed = snapshot.speedLimit { page.row("CPU speed limit", "\(speed)%", note: Notes.speedLimit) }
         if let scheduler = snapshot.schedulerLimit {
             page.row("Scheduler limit", "\(scheduler)%", note: Notes.schedulerLimit)
@@ -121,6 +133,10 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
         page.row("Thermal warning", snapshot.warningLevel.map(warning) ?? "None recorded", note: Notes.warning)
         page.row("Thermal state", state(snapshot.thermalState), note: Notes.thermalState)
         if let plimit = snapshot.cpuPlimit { page.row("CPU Plimit", String(format: "%.2f", plimit), note: Notes.plimit) }
+        if let highest = history.highestPlimit {
+            page.row("Highest CPU Plimit", String(format: "%.2f", highest.value) + " at " + Self.clock(highest.time),
+                     note: Notes.highestPlimit)
+        }
         if let gpu = snapshot.gpuDie { page.row("GPU die", celsius(gpu), note: Notes.gpuDie) }
         for (index, fan) in snapshot.fans.enumerated() {
             var text = "\(whole(fan.rpm)) rpm"
@@ -135,6 +151,44 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
                      note: Notes.cores)
         }
         return page
+    }
+
+    // MARK: - The graphs
+
+    /// The die, the speed limit and the Plimit over the last readings,
+    /// graphs one above another. Nil before there are any.
+    static func chart(_ history: ThermalHistory, now: Date) -> StripChart? {
+        let samples = history.samples
+        guard let oldest = samples.first else { return nil }
+        // Hotter than 100 °C or a higher Plimit than has been seen widens the scale.
+        let hottest = samples.compactMap(\.cpuDie).max() ?? 0
+        let dieTop = max(100, (hottest / 10).rounded(.up) * 10)
+        let plimitTop = max(5, ((history.highestPlimit?.value ?? 0) / 5).rounded(.up) * 5)
+        return StripChart(
+            columns: history.capacity,
+            moments: samples.map { ago(now.timeIntervalSince($0.time)) },
+            span: ago(now.timeIntervalSince(oldest.time)),
+            strips: [
+                .init(name: "CPU die", colour: "#338ced", values: samples.map(\.cpuDie), range: 20...dieTop,
+                      suffix: " °C", decimals: 1),
+                .init(name: "CPU speed limit", colour: "#e76624", values: samples.map { $0.speedLimit.map(Double.init) },
+                      range: 0...100, suffix: "%"),
+                .init(name: "CPU Plimit", colour: "#00a888", values: samples.map(\.cpuPlimit), range: 0...plimitTop,
+                      decimals: 2),
+            ])
+    }
+
+    /// "12 s ago", "3 min 20 s ago", "1 h 5 min ago".
+    static func ago(_ seconds: TimeInterval) -> String {
+        let whole = max(0, Int(seconds.rounded()))
+        if whole < 60 { return "\(whole) s ago" }
+        if whole < 3600 { return "\(whole / 60) min" + (whole % 60 == 0 ? "" : " \(whole % 60) s") + " ago" }
+        return "\(whole / 3600) h" + (whole % 3600 / 60 == 0 ? "" : " \(whole % 3600 / 60) min") + " ago"
+    }
+
+    /// The time of day, as the Mac shows it: "14:32".
+    static func clock(_ time: Date) -> String {
+        time.formatted(date: .omitted, time: .shortened)
     }
 
     /// What each reading means, shown while it's pointed at.
@@ -173,6 +227,16 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
             How far the SMC — the chip that runs the fans and sensors — is limiting the CPU's \
             performance, in performance steps (P-states). 0 is no limit. It's separate from macOS's \
             limits above, so it isn't counted in Throttled. powermetrics shows the same number.
+            """
+        static let chart = """
+            The last 400 readings, one every 2 seconds while the key is on a Stream Deck: about \
+            13 minutes, the newest at the right. Each graph has its own scale, named above it. \
+            The Plimit's scale grows as higher ones are seen. Point at a moment to read it.
+            """
+        static let highestPlimit = """
+            The highest CPU Plimit seen since KeybowNotes started, and when: a way to learn how far \
+            it goes, as Apple doesn't say. It counts readings taken while the key was on a Stream Deck, \
+            and each time this window opened.
             """
         static let gpuDie = "The graphics processor's temperature, from its own sensor."
         static let fan = """

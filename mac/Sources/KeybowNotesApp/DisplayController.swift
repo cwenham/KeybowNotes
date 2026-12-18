@@ -50,6 +50,13 @@ final class DisplayController: NSObject, WKNavigationDelegate, WKUIDelegate, NST
         }
     }
 
+    /// Closes it if it's the one showing, and says whether it was.
+    func close(_ display: ModuleDisplay) -> Bool {
+        guard self.display == display else { return false }
+        finish(.dismissed, quickly: true)
+        return true
+    }
+
     // MARK: - Showing
 
     private func present(_ display: ModuleDisplay) {

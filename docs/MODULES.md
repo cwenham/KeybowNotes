@@ -31,6 +31,7 @@ bar or the outline directly.
 | Read files the tree names, beside its templates | `ModuleHost.templatesFolder` |
 | Add **settings** to the Settings window — a page of its own — secrets kept in the Keychain | `manifest.settings`, `manifest.symbol`, `ModuleHost.setting` / `secret` |
 | **Show something on screen** until it's dismissed, with OK and Cancel — OK saying what it does, if need be — and a field to type in | `ModuleHost.display(_:)`, `ModuleDisplay.okTitle`, `ModuleDisplay.Field` |
+| **Put a display away** on the key's next press, if it's still the one showing | `ModuleHost.closeDisplay(_:)` |
 | **Show readings that explain themselves**: a note on each, shown under them while it's pointed at | `ExplainedReadings` → `ModuleDisplay.Content.fragment` |
 | **Graph readings over time** in such a page: strips one above another, each on its own scale, a moment read by pointing at it | `StripChart`, `ExplainedReadings.figure` |
 | Take a **template or text** whole, like Copy | `ModuleActionType.takesText` |
@@ -578,7 +579,8 @@ down, to a level) read `do:` and labels for all of them.
   13 minutes, and the highest Plimit since launch), which the window graphs
   with `StripChart`: die (20–100 °C, wider if it's hotter), speed limit
   (0–100%) and Plimit (0 to the highest seen, up to a multiple of 5). The
-  history fills only while the key is on a Stream Deck.
+  history fills only while the key is on a Stream Deck. A press while the
+  window is up closes it (`closeDisplay`) instead of opening another.
   Tested on an Intel iMac Pro; the Apple silicon keys are untried.
 
 ## Not yet

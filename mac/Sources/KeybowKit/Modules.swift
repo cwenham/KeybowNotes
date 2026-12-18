@@ -538,6 +538,10 @@ public protocol ModuleHost: AnyObject, Sendable {
     /// Shows something until it's dismissed, and says how it was. One at a
     /// time: a new one replaces the last, which is then `.dismissed`.
     func display(_ display: ModuleDisplay) async -> ModuleDisplay.Result
+    /// Closes a display if it's the one showing — not one that has since
+    /// replaced it — and says whether it was. For a key that shows something
+    /// on one press and puts it away on the next.
+    func closeDisplay(_ display: ModuleDisplay) async -> Bool
 }
 
 extension ModuleHost {
@@ -548,6 +552,7 @@ extension ModuleHost {
         "This host can't keep secrets"
     }
     public func display(_ display: ModuleDisplay) async -> ModuleDisplay.Result { .dismissed }
+    public func closeDisplay(_ display: ModuleDisplay) async -> Bool { false }
 }
 
 /// Keeps modules' state in memory only: for tools and tests, where nothing
@@ -570,7 +575,19 @@ public final class MemoryModuleHost: ModuleHost, @unchecked Sendable {
     public func display(_ display: ModuleDisplay) async -> ModuleDisplay.Result {
         lock.withLock {
             displayed.insert(display, at: 0)
+            showing = display
             return displayResult
+        }
+    }
+
+    /// The last shown counts as showing until it's closed or replaced.
+    public private(set) var showing: ModuleDisplay?
+
+    public func closeDisplay(_ display: ModuleDisplay) async -> Bool {
+        lock.withLock {
+            guard showing == display else { return false }
+            showing = nil
+            return true
         }
     }
 

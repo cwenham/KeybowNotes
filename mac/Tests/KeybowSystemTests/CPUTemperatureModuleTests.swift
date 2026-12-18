@@ -128,6 +128,34 @@ final class CPUTemperatureModuleTests: XCTestCase {
         XCTAssertTrue(html.contains("<td>Highest CPU Plimit</td><td>11.30 at \(clock)</td>"), html)
     }
 
+    func testPressingAgainWhileItsUpPutsItAway() async throws {
+        let module = CPUTemperatureModule(sensors: FakeSensors(now: snapshot()))
+        let host = MemoryModuleHost()
+        module.start(host: host)
+        let request = ModuleRequest(type: "cpuTemperature", fields: [:], labels: ["Heat"])
+        func shownCount(_ count: Int) async throws {
+            for _ in 0..<50 where host.displayed.count < count { try await Task.sleep(for: .milliseconds(10)) }
+            XCTAssertEqual(host.displayed.count, count)
+        }
+
+        _ = await module.run(request, now: start)
+        try await shownCount(1)
+        XCTAssertNotNil(host.showing)
+
+        _ = await module.run(request, now: start.addingTimeInterval(1))
+        XCTAssertNil(host.showing, "the second press closed it")
+        try await shownCount(1)
+
+        _ = await module.run(request, now: start.addingTimeInterval(2))
+        try await shownCount(2)
+        XCTAssertNotNil(host.showing, "and the third opens it again")
+
+        // Once something else has replaced it, a press shows it again.
+        _ = await host.display(ModuleDisplay(content: .markdown("Something else")))
+        _ = await module.run(request, now: start.addingTimeInterval(3))
+        try await shownCount(4)
+    }
+
     func testAgo() {
         XCTAssertEqual(CPUTemperatureModule.ago(12), "12 s ago")
         XCTAssertEqual(CPUTemperatureModule.ago(200), "3 min 20 s ago")

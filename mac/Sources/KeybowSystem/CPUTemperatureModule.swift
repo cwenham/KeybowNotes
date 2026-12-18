@@ -12,7 +12,8 @@ import KeybowKit
 /// share held back: none at all when it isn't. Pressing the key shows the
 /// sensors and limits in a small window — what `pmset -g therm` and
 /// `powermetrics --samplers smc` would say, without running them — each
-/// explained while it's pointed at.
+/// explained while it's pointed at. Pressing it again while the window's
+/// up puts the window away.
 public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
     public static let id = "cpuTemperature"
     static let type = "cpuTemperature"
@@ -30,6 +31,8 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
     private let lock = NSLock()
     private var host: ModuleHost?
     private var history = ThermalHistory()
+    /// The window last opened, so the next press can close it.
+    private var shown: ModuleDisplay?
 
     public init(sensors: ThermalSensors = MacThermalSensors()) {
         self.sensors = sensors
@@ -48,15 +51,21 @@ public final class CPUTemperatureModule: KeybowModule, @unchecked Sendable {
 
     public func run(_ request: ModuleRequest, now: Date) async -> ActionOutcome {
         guard let host = lock.withLock({ self.host }) else { return .failure("Nothing here can show it") }
+        // A press while the window's up puts it away: the finger's already there.
+        if let open = lock.withLock({ shown }), await host.closeDisplay(open) {
+            lock.withLock { shown = nil }
+            return .quiet
+        }
         let snapshot = sensors.snapshot()
         let history = lock.withLock { () -> ThermalHistory in
             self.history.notice(snapshot.cpuPlimit, at: now)
             return self.history
         }
         let page = Self.details(snapshot, history: history, now: now)
-        let shown = ModuleDisplay(content: .fragment(page.html), fadeAfter: 30)
+        let window = ModuleDisplay(content: .fragment(page.html), fadeAfter: 30)
+        lock.withLock { shown = window }
         // It fades by itself: nothing to wait for.
-        Task { _ = await host.display(shown) }
+        Task { _ = await host.display(window) }
         return .quiet
     }
 

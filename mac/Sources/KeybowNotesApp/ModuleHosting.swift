@@ -95,6 +95,7 @@ private final class KeyedHost: ModuleHost, @unchecked Sendable {
     func save(_ data: Data?, as key: String, for module: String) { host.save(data, as: key, for: module) }
     var templatesFolder: URL? { host.templatesFolder }
     func display(_ display: ModuleDisplay) async -> ModuleDisplay.Result { await host.display(display) }
+    func closeDisplay(_ display: ModuleDisplay) async -> Bool { await host.closeDisplay(display) }
     func statusChanged() { host.statusChanged() }
     func copy(_ text: String) { host.copy(text) }
     func setting(_ key: String, for module: String) -> String? { host.setting(key, for: module) }
@@ -173,6 +174,18 @@ final class AppModuleHost: ModuleHost, @unchecked Sendable {
     func display(_ display: ModuleDisplay) async -> ModuleDisplay.Result {
         guard let show = onDisplay else { return .dismissed }
         return await show(display)
+    }
+
+    /// Set by the app: closes a module's display if it's the one showing.
+    var onCloseDisplay: (@MainActor (ModuleDisplay) -> Bool)? {
+        get { lock.withLock { closer } }
+        set { lock.withLock { closer = newValue } }
+    }
+    private var closer: (@MainActor (ModuleDisplay) -> Bool)?
+
+    func closeDisplay(_ display: ModuleDisplay) async -> Bool {
+        guard let close = onCloseDisplay else { return false }
+        return await close(display)
     }
 
     /// Set by the app from the tree in use.

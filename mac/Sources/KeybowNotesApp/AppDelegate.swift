@@ -102,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         displays.screen = { [weak overlay] in overlay?.screen ?? NSScreen.main ?? NSScreen.screens[0] }
         displays.onShow = { [weak overlay] in overlay?.stepAside() }
         Modules.host.onDisplay = { [displays] display in await displays.show(display) }
+        Modules.host.onCloseDisplay = { [displays] display in displays.close(display) }
         refreshModules()
 
         Log.info("KeybowNotes \(versionDescription) running with \(store.url.path)\(dryRun ? " (dry run)" : "")")

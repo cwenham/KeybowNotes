@@ -317,6 +317,7 @@ Stream Deck's trees. The ones there are:
 | Keyword | Type | Shows | Pressed |
 |---|---|---|---|
 | `CPU` | `cpu` | how busy the processor is, all cores together, every second | opens Activity Monitor, or brings it forward |
+| `CPU Temp`, `CPU Temperature` | `cpuTemperature` | the CPU die's temperature, filling to 100 °C (green, amber from 80, red from 95), every two seconds; a dark red line across the key, as high as the share the Mac is throttling the CPU by, and none when it isn't | a small window of what `pmset -g therm` and `powermetrics --samplers smc` report: the speed and scheduler limits, CPUs available, thermal warning and state, GPU die, fans, thermal levels and each core |
 
 ### Steps
 

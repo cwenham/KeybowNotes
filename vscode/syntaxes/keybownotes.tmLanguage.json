@@ -394,7 +394,7 @@
       "contentName": "",
       "patterns": [
         {
-          "match": "\\G(?:calendar\\.createEvent|reminders\\.complete|text\\.insertDirect|reminders\\.create|messages\\.compose|calendar\\.addNote|clipboard\\.copy|calendar\\.join|notes\\.create|notes\\.append|mail\\.compose|text\\.insert|clock\\.timer|maps\\.search|phone\\.call|music\\.play|microphone|brightness|nightShift|stopwatch|bluetooth|stayAwake|app\\.open|url\\.open|shortcut|darkMode|display|window|expose|spaces|volume|focus|home|wifi|ask|cpu)(?=[ \\t]*(?:,|\\][ \\t]*$))",
+          "match": "\\G(?:calendar\\.createEvent|reminders\\.complete|text\\.insertDirect|reminders\\.create|messages\\.compose|calendar\\.addNote|clipboard\\.copy|cpuTemperature|calendar\\.join|notes\\.create|notes\\.append|mail\\.compose|text\\.insert|clock\\.timer|maps\\.search|phone\\.call|music\\.play|microphone|brightness|nightShift|stopwatch|bluetooth|stayAwake|app\\.open|url\\.open|shortcut|darkMode|display|window|expose|spaces|volume|focus|home|wifi|ask|cpu)(?=[ \\t]*(?:,|\\][ \\t]*$))",
           "name": "support.type.action.keybownotes"
         },
         {
@@ -416,11 +416,11 @@
       "contentName": "",
       "patterns": [
         {
-          "match": "\\G(?i:Complete Reminder|Mission Control|Home Assistant|Direct Insert|Join Meeting|Add to Event|Night Shift|Event Note|Microphone|Brightness|Stay Awake|Keep Awake|Reminders|Clipboard|Stopwatch|Bluetooth|Dark Mode|Calendar|Messages|FaceTime|Tick Off|Browser|Display|Arrange|Create|append|Insert|Prompt|Window|Exposé|Expose|Spaces|Volume|Notes|Paste|Timer|Music|Space|Wi\\-Fi|Focus|Mail|Call|Link|Copy|Type|Maps|Show|Home|Join|Done|WiFi|New|Ask|Mic|CPU)(?=[ \\t]*(?:,|\\][ \\t]*$))",
+          "match": "\\G(?i:Complete Reminder|Mission Control|CPU Temperature|Home Assistant|Direct Insert|Join Meeting|Add to Event|Night Shift|Event Note|Microphone|Brightness|Stay Awake|Keep Awake|Reminders|Clipboard|Stopwatch|Bluetooth|Dark Mode|Calendar|Messages|FaceTime|Tick Off|CPU Temp|Browser|Display|Arrange|Create|append|Insert|Prompt|Window|Exposé|Expose|Spaces|Volume|Notes|Paste|Timer|Music|Space|Wi\\-Fi|Focus|Mail|Call|Link|Copy|Type|Maps|Show|Home|Join|Done|WiFi|New|Ask|Mic|CPU)(?=[ \\t]*(?:,|\\][ \\t]*$))",
           "name": "keyword.other.action.keybownotes"
         },
         {
-          "match": "\\G(?:calendar\\.createEvent|reminders\\.complete|text\\.insertDirect|reminders\\.create|messages\\.compose|calendar\\.addNote|clipboard\\.copy|calendar\\.join|notes\\.create|notes\\.append|mail\\.compose|text\\.insert|clock\\.timer|maps\\.search|phone\\.call|music\\.play|microphone|brightness|nightShift|stopwatch|bluetooth|stayAwake|app\\.open|url\\.open|shortcut|darkMode|display|window|expose|spaces|volume|focus|home|wifi|ask|cpu)(?=[ \\t]*(?:,|\\][ \\t]*$))",
+          "match": "\\G(?:calendar\\.createEvent|reminders\\.complete|text\\.insertDirect|reminders\\.create|messages\\.compose|calendar\\.addNote|clipboard\\.copy|cpuTemperature|calendar\\.join|notes\\.create|notes\\.append|mail\\.compose|text\\.insert|clock\\.timer|maps\\.search|phone\\.call|music\\.play|microphone|brightness|nightShift|stopwatch|bluetooth|stayAwake|app\\.open|url\\.open|shortcut|darkMode|display|window|expose|spaces|volume|focus|home|wifi|ask|cpu)(?=[ \\t]*(?:,|\\][ \\t]*$))",
           "name": "support.type.action.keybownotes"
         },
         {
@@ -429,7 +429,7 @@
       ]
     },
     "pair-field": {
-      "begin": "(?<=[\\[,])[ \\t]*((?:(?:cancel|ok)\\.)?(?:guards\\.refuseInlineImages|guards\\.maxBodyBytes|createIfMissing|alertMinutes|find\\.byName|temperature|calendarId|brightness|multiline|template|duration|calendar|bundleId|shortcut|playlist|account|subject|shuffle|initial|screen1|screen2|screen3|screen4|screen5|screen6|service|instant|folder|target|format|artist|button|cancel|screen|entity|kelvin|title|entry|start|notes|query|album|genre|input|place|color|value|which|level|show|list|body|open|text|song|name|fade|hint|mode|data|step|due|via|app|url|to|do|ok)(?![\\p{L}\\p{N}._-]))(:)(?!//)[ \\t]*",
+      "begin": "(?<=[\\[,])[ \\t]*((?:(?:cancel|ok)\\.)?(?:guards\\.refuseInlineImages|guards\\.maxBodyBytes|createIfMissing|alertMinutes|find\\.byName|temperature|calendarId|brightness|multiline|template|duration|calendar|bundleId|shortcut|playlist|account|subject|shuffle|initial|screen1|screen2|screen3|screen4|screen5|screen6|service|instant|folder|target|toggle|format|artist|button|cancel|screen|entity|kelvin|title|entry|start|notes|query|album|genre|input|place|color|value|which|level|show|list|body|open|text|song|name|fade|hint|mode|data|step|due|via|app|url|to|do|ok)(?![\\p{L}\\p{N}._-]))(:)(?!//)[ \\t]*",
       "beginCaptures": {
         "1": {
           "name": "support.type.property-name.field.keybownotes"
@@ -555,7 +555,7 @@
       }
     },
     "word-keyword": {
-      "match": "(?<=[\\[,])[ \\t]*((?i:Complete Reminder|Mission Control|Home Assistant|Direct Insert|Join Meeting|Add to Event|Night Shift|Event Note|Microphone|Brightness|Stay Awake|Keep Awake|Reminders|Clipboard|Stopwatch|Bluetooth|Dark Mode|Calendar|Messages|FaceTime|Tick Off|Browser|Display|Arrange|Create|append|Insert|Prompt|Window|Exposé|Expose|Spaces|Volume|Notes|Paste|Timer|Music|Space|Wi\\-Fi|Focus|Mail|Call|Link|Copy|Type|Maps|Show|Home|Join|Done|WiFi|New|Ask|Mic|CPU))(?=[ \\t]*(?:,|\\][ \\t]*$))",
+      "match": "(?<=[\\[,])[ \\t]*((?i:Complete Reminder|Mission Control|CPU Temperature|Home Assistant|Direct Insert|Join Meeting|Add to Event|Night Shift|Event Note|Microphone|Brightness|Stay Awake|Keep Awake|Reminders|Clipboard|Stopwatch|Bluetooth|Dark Mode|Calendar|Messages|FaceTime|Tick Off|CPU Temp|Browser|Display|Arrange|Create|append|Insert|Prompt|Window|Exposé|Expose|Spaces|Volume|Notes|Paste|Timer|Music|Space|Wi\\-Fi|Focus|Mail|Call|Link|Copy|Type|Maps|Show|Home|Join|Done|WiFi|New|Ask|Mic|CPU))(?=[ \\t]*(?:,|\\][ \\t]*$))",
       "captures": {
         "1": {
           "name": "keyword.other.action.keybownotes"
@@ -622,7 +622,7 @@
           "name": "constant.numeric.keybownotes"
         },
         {
-          "match": "\\G(?:calendar\\.createEvent|reminders\\.complete|text\\.insertDirect|reminders\\.create|messages\\.compose|calendar\\.addNote|clipboard\\.copy|calendar\\.join|notes\\.create|notes\\.append|mail\\.compose|text\\.insert|clock\\.timer|maps\\.search|phone\\.call|music\\.play|microphone|brightness|nightShift|stopwatch|bluetooth|stayAwake|app\\.open|url\\.open|shortcut|darkMode|display|window|expose|spaces|volume|focus|home|wifi|ask|cpu)[ \\t]*$",
+          "match": "\\G(?:calendar\\.createEvent|reminders\\.complete|text\\.insertDirect|reminders\\.create|messages\\.compose|calendar\\.addNote|clipboard\\.copy|cpuTemperature|calendar\\.join|notes\\.create|notes\\.append|mail\\.compose|text\\.insert|clock\\.timer|maps\\.search|phone\\.call|music\\.play|microphone|brightness|nightShift|stopwatch|bluetooth|stayAwake|app\\.open|url\\.open|shortcut|darkMode|display|window|expose|spaces|volume|focus|home|wifi|ask|cpu)[ \\t]*$",
           "name": "support.type.action.keybownotes"
         },
         {

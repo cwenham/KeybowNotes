@@ -39,13 +39,22 @@ public struct LiveKeyReading: Hashable, Sendable {
     public var level: Double?
     /// The fill's colour. Nil: green, turning amber past 60% and red past 85%.
     public var levelColour: KeyColour?
+    /// 0 to 1: a thin dark red line across the key at this height, over the
+    /// fill — how much the CPU is being held back, on the temperature key.
+    /// Nil, or 0, for none; 1 is at the top.
+    public var mark: Double?
 
-    public init(value: String, caption: String? = nil, level: Double? = nil, levelColour: KeyColour? = nil) {
+    public init(value: String, caption: String? = nil, level: Double? = nil, levelColour: KeyColour? = nil,
+                mark: Double? = nil) {
         self.value = value
         self.caption = caption
         self.level = level.map { min(1, max(0, $0)) }
         self.levelColour = levelColour
+        self.mark = mark.flatMap { $0 > 0 ? min(1, $0) : nil }
     }
+
+    /// The mark's colour: dark red.
+    public static let markColour = KeyColour(red: 0x8B, green: 0x00, blue: 0x00)
 
     /// The fill's colour, worked out from the level when not given.
     public var fillColour: KeyColour {

@@ -36,5 +36,6 @@ public enum BuiltInModules {
         ModuleRegistry.shared.register(StayAwakeModule(), host: host)
         ModuleRegistry.shared.register(FocusModule(), host: host)
         ModuleRegistry.shared.register(CPUModule(), host: host)
+        ModuleRegistry.shared.register(CPUTemperatureModule(), host: host)
     }
 }

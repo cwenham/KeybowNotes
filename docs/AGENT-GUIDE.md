@@ -53,7 +53,7 @@ What it adds, all ignored by a Keybow:
   too long to fit; `caption: none` for the picture alone.
 - **`# pinned`** — up to four keys shown all the time along the bottom row,
   from the right, that run at once. Good for one or two things pressed all day.
-- **Live keys** — keys that draw a value as it changes, such as `[CPU]`; the
+- **Live keys** — keys that draw a value as it changes, such as `[CPU]` and `[CPU Temp]`; the
   catalogue lists them. Usually pinned.
 - **A background picture** across all the keys, `streamDeck.background` and
   `streamDeck.tint` in `# defaults`.

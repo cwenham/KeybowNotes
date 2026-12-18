@@ -108,7 +108,8 @@ public struct KeyRenderer {
     }
 
     /// A live key: a fill rising from the bottom to the level, like a
-    /// thermometer, the value large over it and the caption under it.
+    /// thermometer, perhaps a line across at its mark, the value large over
+    /// them and the caption under it.
     private func drawLive(_ reading: LiveKeyReading, caption: String?, side: CGFloat) {
         if let level = reading.level {
             let fill = reading.fillColour
@@ -127,6 +128,15 @@ public struct KeyRenderer {
             for quarter in 1...3 {
                 CGRect(x: 0, y: side * CGFloat(quarter) / 4, width: side * 0.1, height: max(1, side * 0.012)).fill()
             }
+        }
+        // A line across, as high as the mark: 2 pixels on a 72-pixel key,
+        // sitting at the top at 100%.
+        if let mark = reading.mark {
+            let thickness = max(2, (side / 36).rounded())
+            let colour = LiveKeyReading.markColour
+            NSColor(srgbRed: CGFloat(colour.red) / 255, green: CGFloat(colour.green) / 255,
+                    blue: CGFloat(colour.blue) / 255, alpha: 1).setFill()
+            CGRect(x: 0, y: ((side - thickness) * CGFloat(mark)).rounded(), width: side, height: thickness).fill()
         }
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.7)

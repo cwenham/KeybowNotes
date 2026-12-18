@@ -454,7 +454,7 @@ keypad is drawn as the Stream Deck, with places for up to four along the
 bottom row from the right, dashed where there's none yet. On any tab, the
 Stream Deck drawing shows them, a live key with a made-up reading; clicking
 one goes to the Pinned tab. The Type menu offers types only for keypads with
-screens — CPU load — only there, or on a key that has one already.
+screens — CPU load and temperature — only there, or on a key that has one already.
 
 **As a Stream Deck.** *Keybow | Stream Deck*, beside the title, draws the
 trees instead as a Stream Deck shows them — the same folders layout and the

@@ -211,7 +211,7 @@ there; a press is `KeyPress.pinned`, then `KeybowEvent.pinned`, then
 
 **Live keys** are a module's: `liveInterval(for:)` says a type is live and how
 often to look again, `reading(for:now:)` gives a `LiveKeyReading` — a value,
-a caption, a level from 0 to 1 — and `standInReading(for:)` one for the
+a caption, a level from 0 to 1, perhaps a mark — and `standInReading(for:)` one for the
 editor's drawing. A type only for keypads with screens says so with
 `ModuleActionType.needsDisplay`. The app's `LiveKeyWatcher` keeps a loop for
 each live key (`LiveKeySpec`: type and fields, so keys alike share one) that a
@@ -222,7 +222,10 @@ key whose action it is, and `KeyRenderer` draws it: the fill, a scale, the
 value large. Since only changed faces are sent, a reading that's the same
 costs nothing. The CPU key (`CPUModule`, in KeybowSystem) reads the kernel's
 tick counts (`host_statistics`, `HOST_CPU_LOAD_INFO`) each second and shows the
-share of time busy since the last look.
+share of time busy since the last look. The CPU temperature key
+(`CPUTemperatureModule`) reads the SMC and the power manager directly, and
+gives its reading a `mark`: a dark red line across the key, 2 pixels high, at
+the share the CPU is throttled by.
 
 Stream Decks are found by the IO registry every two seconds, as boards are,
 and told apart by serial number. They need no setting up, so Set Up a Keypad

@@ -51,12 +51,40 @@ final class KeyRendererTests: XCTestCase {
     }
 
     /// Writes a picture of a whole deck to look at: KEYBOW_DECK_PREVIEW=/path/to.png.
+    func testAMarkIsADarkRedLineAsHighAsItSays() throws {
+        func face(_ mark: Double?) -> KeyFace {
+            KeyFace(colour: KeyColour(red: 10, green: 10, blue: 10), caption: "CPU °C",
+                    reading: LiveKeyReading(value: "88°", caption: "CPU °C", level: 0.88, mark: mark))
+        }
+        // Dark red, give or take the colour space it's read back in.
+        func lined(_ image: CGImage, _ row: Int) -> Bool {
+            let (r, g, b) = pixel(image, 71, row)
+            return r > 120 && r < 180 && g < 40 && b < 40
+        }
+        // Rows count from the top here; the line is 2 pixels high.
+        let half = try XCTUnwrap(renderer.image(face(0.5)))
+        XCTAssertTrue(lined(half, 35))
+        XCTAssertTrue(lined(half, 36))
+        XCTAssertFalse(lined(half, 34))
+        XCTAssertFalse(lined(half, 37))
+        let top = try XCTUnwrap(renderer.image(face(1)))
+        XCTAssertTrue(lined(top, 0), "100% is at the very top")
+        XCTAssertTrue(lined(top, 1))
+        let none = try XCTUnwrap(renderer.image(face(0)))
+        for row in 0..<72 { XCTAssertFalse(lined(none, row), "no line at 0%, row \(row)") }
+    }
+
     func testPreviewSheet() throws {
         guard let path = ProcessInfo.processInfo.environment["KEYBOW_DECK_PREVIEW"] else { return }
         let faces: [KeyFace?] = [
             KeyFace(node: "Work", colour: "0060ff", icon: .symbol("briefcase.fill"), emphasis: .chosen),
             KeyFace(node: "Meeting notes", colour: "0060ff", icon: .text("📝"), emphasis: .chosen),
-            nil, nil,
+            KeyFace(colour: KeyColour(red: 10, green: 10, blue: 10), caption: "CPU °C",
+                    reading: LiveKeyReading(value: "73°", caption: "CPU °C", level: 0.73,
+                                            levelColour: KeyColour(red: 0x20, green: 0xB0, blue: 0x50), mark: 0.34)),
+            KeyFace(colour: KeyColour(red: 10, green: 10, blue: 10), caption: "CPU °C",
+                    reading: LiveKeyReading(value: "97°", caption: "CPU °C", level: 0.97,
+                                            levelColour: KeyColour(red: 0xE0, green: 0x30, blue: 0x30), mark: 0.8)),
             KeyFace(colour: FolderLayout.controlColour, icon: .symbol("xmark"), caption: "Cancel", emphasis: .control),
             KeyFace(node: "Standup", colour: "002266", icon: .symbol("person.3.fill")),
             KeyFace(node: "Call Mum", colour: "005522", icon: .text("📞")),

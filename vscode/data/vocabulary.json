@@ -298,6 +298,17 @@
           "key" : "target",
           "kind" : "text",
           "title" : "Target"
+        },
+        {
+          "choices" : [
+            "behind",
+            "hide"
+          ],
+          "help" : "Pressed when the app is already in front: behind brings back the app that was in front before; hide hides it, as ⌘H does. Pressed again, it comes forward.\nExample: behind",
+          "hint" : "else it just opens",
+          "key" : "toggle",
+          "kind" : "choice",
+          "title" : "Toggle"
         }
       ],
       "keywords" : [
@@ -785,6 +796,12 @@
           "key" : "screen6",
           "kind" : "text",
           "title" : "Screen 6"
+        },
+        {
+          "help" : "Pressed when the screens already show these desktops, go back to the ones they showed before — however you got here.",
+          "key" : "toggle",
+          "kind" : "flag",
+          "title" : "Toggle"
         }
       ],
       "keywords" : [
@@ -1206,6 +1223,18 @@
       "takesText" : false,
       "title" : "CPU load",
       "type" : "cpu"
+    },
+    {
+      "fields" : [
+
+      ],
+      "keywords" : [
+        "CPU Temp",
+        "CPU Temperature"
+      ],
+      "takesText" : false,
+      "title" : "CPU temperature",
+      "type" : "cpuTemperature"
     }
   ],
   "conditionOperators" : [

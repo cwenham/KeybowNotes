@@ -56,7 +56,7 @@ KeybowDisplay        modules: the display and ask actions
 KeybowWindows        modules: the window action, Exposé, and Spaces
 KeybowHome           a module: Home Assistant
 KeybowCalendar       a module: meetings and the agenda
-KeybowSystem         modules: the Mac's own controls and the CPU key, using KeybowWindows for screens
+KeybowSystem         modules: the Mac's own controls and the CPU keys, using KeybowWindows for screens
 KeybowModules        the list of built-in modules
 KeybowNotesApp       registers them at launch; shows their status
 keybow               registers them too, so their keywords compile
@@ -552,6 +552,19 @@ down, to a level) read `do:` and labels for all of them.
   the share of time busy since the last look, all cores together;
   `liveInterval` asks for that every second. Pressing it fires at once and
   opens Activity Monitor, or brings it forward.
+- **CPU temperature** (`cpuTemperature`): a live key of the same kind, every
+  two seconds. `MacThermalSensors` reads, without starting a process or
+  needing root: the SMC through the AppleSMC driver (`SMC`, about half a
+  millisecond a key) for the die (`TCXc` on an iMac Pro, older names after
+  it, Apple silicon's `Tp…` keys last), cores, GPU and fans; the power
+  manager (`IOPMCopyCPUPowerStatus`, `IOPMGetThermalWarningLevel`) for what
+  `pmset -g therm` shows; and the kernel (`machdep.xcpm.*_thermal_level`) for
+  `powermetrics`' thermal levels. `glance()` is the key's part, under a
+  millisecond; `snapshot()` everything, about 10 ms. `ThermalSnapshot.throttling`
+  is the most any limit takes away — speed, scheduler time or CPUs — and the
+  reading's `mark`, a dark red line across the key at that height. Pressing
+  it shows `snapshot()` through `ModuleHost.display`, fading after 30 s.
+  Tested on an Intel iMac Pro; the Apple silicon keys are untried.
 
 ## Not yet
 

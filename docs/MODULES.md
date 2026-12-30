@@ -51,8 +51,8 @@ The interface is in `mac/Sources/KeybowKit/Modules.swift`.
 ```
 KeybowKit            the module interface, the registry, and the core
 KeybowStopwatch      a module: depends on KeybowKit only
-KeybowAI             a module: {{#ai}} blocks, and Claude for other modules
-KeybowData           a module: data sources, using KeybowAI to write rules
+KeybowAI             a module: {{#ai}} blocks, and the agent providers — Claude and DeepSeek
+KeybowData           a module: data sources, using an agent provider to write rules
 KeybowLocation       a module: where the Mac is, from Location Services
 KeybowQuotes         a module: {{quote}}, portions of a file
 KeybowDisplay        modules: the display and ask actions
@@ -190,9 +190,12 @@ A module is called from any thread, so it keeps its state behind a lock.
 Modules find each other through the registry —
 `ModuleRegistry.shared.module(id:)` — and may offer a Swift interface of their
 own. The stopwatch offers `perform(_:at:)` and `reading(at:)`, so a module that
-depends on `KeybowStopwatch` could start it or read it. Claude offers
-`ask(system:prompt:schema:)`, with the model and effort from Settings, which
-data sources use to write their rules. A looser way needs no
+depends on `KeybowStopwatch` could start it or read it. The agent providers —
+Claude and DeepSeek — conform to `AgentProvider` (`ask(system:prompt:schema:…)`
+and `converse(system:turns:tools:…)`), with the model and effort from their
+Settings. Data Sources and the tree editor's *Design with an Agent* find them
+through `AgentProviders`, and remember the person's choice — one for the whole
+app — with `AgentPreference`. A looser way needs no
 dependency at all: another module's values are in every action's placeholders.
 
 ## The stopwatch
@@ -219,11 +222,13 @@ dependency at all: another module's values are in every action's placeholders.
 
 ## Claude
 
-`mac/Sources/KeybowAI/ClaudeModule.swift`, module id `ai`.
+`mac/Sources/KeybowAI/ClaudeModule.swift`, module id `ai`. It is an agent
+provider (`providerID` `claude`), like DeepSeek.
 
 - One block, `{{#ai}}`, answered through the Messages API (`POST /v1/messages`,
   plain HTTPS: there's no Swift SDK). Attributes `model`, `effort` and `source`
-  (`claude` only, for now).
+  (`claude` only: blocks ask Claude; the app's agent choice is for Data Sources
+  and drafting trees).
 - Settings: the API key (a secret), the model (Claude Opus 5.5 by default) and
   the effort (low by default).
 - The request leaves thinking to the model — always on for Opus 5.5 — with
@@ -245,7 +250,8 @@ dependency at all: another module's values are in every action's placeholders.
   responses without calling the API.
 - For other modules, `ask(system:prompt:schema:)` sends one request and returns
   the text; with a JSON schema it asks for structured output
-  (`output_config.format`), so the reply is JSON matching it.
+  (`output_config.format`), so the reply is JSON matching it. `converse` keeps a
+  conversation with tools, for the tree editor.
 - `sharing` is what the person lets Claude see, from Settings → Privacy, kept
   with the module's settings under `share.…` and `send.…` keys — everything,
   until something's unticked. It refuses a block that would send the selected
@@ -253,6 +259,35 @@ dependency at all: another module's values are in every action's placeholders.
   from it, and an image or PDF on the clipboard as the request is made. The app
   reads the rest — what goes with a drafting request, and how much of the Music
   library (`MusicSharing`) its tool and AppleScript may show.
+
+## DeepSeek
+
+`mac/Sources/KeybowAI/DeepSeekModule.swift`, module id `deepseek`. It is an
+agent provider (`providerID` `deepseek`) and offers no block or action of its
+own: Data Sources' Find It and *Design with an Agent* ask it, from the agent
+menu in their windows.
+
+- Uses DeepSeek's chat-completions API (`POST /chat/completions`, a Bearer
+  key). Models: DeepSeek Flash (`flash`, the default) and DeepSeek V4 Pro
+  (`pro`); any other `deepseek-…` ID is passed through.
+- Settings: the API key (a secret), the model, and the effort — low, high or
+  max, high by default. A caller asking for at least medium gets high.
+- `ask` sends the system and user messages, with `reasoning_effort` for
+  thinking; with a JSON schema it also asks for JSON mode
+  (`response_format.json_object`) and writes the schema into the system
+  prompt, since DeepSeek has no structured-output schema of its own. A fence a
+  model adds around the JSON is taken off.
+- `converse` sends the conversation and tools (function calling), answering
+  each tool call as a `tool` message and carrying on until it replies. A tool
+  written for Claude's `input_schema` is converted to OpenAI's `parameters` by
+  `AgentTool.openAIDefinition`. With tools, thinking is switched off: thinking
+  mode wants every earlier turn's reasoning sent back, and a conversation here
+  keeps its turns as text.
+- The reply is the first choice's message content. `finish_reason` of `length`
+  or `content_filter`, and HTTP errors (401 key, 402 balance, 429 rate limit),
+  become messages that say what to do.
+- The transport is a protocol, as Claude's is, so tests replay responses
+  without calling the API.
 
 ## Data sources
 
@@ -273,16 +308,16 @@ dependency at all: another module's values are in every action's placeholders.
   match is a row instead (`ExtractionRule.rows`): a JSON value as it is, an
   element as its attributes and child elements by name, a match as its groups
   by number and name. Finding nothing there is an empty list, not a broken
-  rule. RuleFinder tells Claude that a list of things for a table is found
+  rule. RuleFinder tells the agent that a list of things for a table is found
   whole, `$.items[*]`, and doesn't hold an object found to the expected
   value word for word.
-- **RuleFinder** writes a rule with Claude once: the description and a sample
-  of the response — keys taken out, cut at 60,000 characters — with a JSON
-  schema for the answer (`found`, `kind`, `expression`, `expected_value`,
+- **RuleFinder** writes a rule with the chosen agent once: the description and
+  a sample of the response — keys taken out, cut at 60,000 characters — with a
+  JSON schema for the answer (`found`, `kind`, `expression`, `expected_value`,
   `explanation`). The rule is run on the whole sample on the Mac; if it finds
-  nothing, fails, or finds something other than Claude expected, Claude is told
-  and asked again, three tries at most. `found: false` means the value isn't in
-  the response, and Claude's explanation says what is.
+  nothing, fails, or finds something other than the agent expected, the agent
+  is told and asked again, three tries at most. `found: false` means the value
+  isn't in the response, and the agent's explanation says what is.
 - **When a rule stops working** the fetch throws, the source is marked broken
   with why, and the menu bar's menu says so, until a test or a key press finds
   the value again, or a new rule is written. For a source whose URL takes
@@ -290,8 +325,8 @@ dependency at all: another module's values are in every action's placeholders.
   find nothing — only a response the rule can't read, or nothing found for the
   sample values in a test.
 - Its own window, from *Edit Data Sources…* in the menu: sources, keys (in the
-  Keychain, as `api.key.<id>`), caching, the description, Find It with Claude,
-  Test Now, and a rule of your own.
+  Keychain, as `api.key.<id>`), caching, the description, Find It with the
+  chosen agent, Test Now, and a rule of your own.
 - Sources are kept with `ModuleHost.save`; responses only in memory, for as
   long as each source says.
 

@@ -1,12 +1,14 @@
 import Foundation
 import KeybowKit
 
-/// Has Claude write the rule that finds a value in a response, from a sample
-/// of it and the person's description — then checks the rule on the Mac,
-/// against the whole sample, before offering it. A rule that fails, or finds
-/// something else, goes back to Claude with what happened, a few times.
+/// Has an agent write the rule that finds a value in a response, from a
+/// sample of it and the person's description — then checks the rule on the
+/// Mac, against the whole sample, before offering it. A rule that fails, or
+/// finds something else, goes back to the agent with what happened, a few
+/// times.
 public struct RuleFinder: Sendable {
-    /// Asks Claude and returns its reply: `ClaudeModule.ask` in the app.
+    /// Asks the agent and returns its reply: `ClaudeModule.ask` or
+    /// `DeepSeekModule.ask` in the app.
     public typealias Ask = @Sendable (_ system: String, _ prompt: String, _ schema: [String: Any]) async throws -> String
 
     public struct Proposal: Equatable, Sendable {
@@ -21,9 +23,12 @@ public struct RuleFinder: Sendable {
     static let attempts = 3
 
     let ask: Ask
+    /// Who's asked, for messages: "Claude", "DeepSeek".
+    let name: String
 
-    public init(ask: @escaping Ask) {
+    public init(ask: @escaping Ask, name: String = "Claude") {
         self.ask = ask
+        self.name = name
     }
 
     static let system = """
@@ -93,13 +98,13 @@ public struct RuleFinder: Sendable {
                   let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let kindName = answer["kind"] as? String, let kind = ExtractionRule.Kind(rawValue: kindName),
                   let expression = answer["expression"] as? String else {
-                lastProblem = "Claude's answer couldn't be read."
+                lastProblem = "\(name)'s answer couldn't be read."
                 feedback.append("- The answer wasn't in the expected form.")
                 continue
             }
             let note = answer["explanation"] as? String ?? ""
             if answer["found"] as? Bool == false {
-                throw ModuleError("Claude couldn't find that in the response", note)
+                throw ModuleError("\(name) couldn't find that in the response", note)
             }
             let expected = (answer["expected_value"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let rule = ExtractionRule(kind: kind, expression: expression)
@@ -109,7 +114,7 @@ public struct RuleFinder: Sendable {
                     lastProblem = "The rule \(expression) found nothing."
                     feedback.append("- \(kind.rawValue) \(expression): found nothing.")
                 } else if !expected.isEmpty, !Self.isWhole(value), Self.normalised(value) != Self.normalised(expected) {
-                    lastProblem = "The rule found “\(value)”, not the “\(expected)” Claude expected."
+                    lastProblem = "The rule found “\(value)”, not the “\(expected)” \(name) expected."
                     feedback.append("- \(kind.rawValue) \(expression): found “\(value.prefix(300))”, not the expected “\(expected)”.")
                 } else {
                     return Proposal(rule: rule, value: value, note: note)
@@ -119,7 +124,7 @@ public struct RuleFinder: Sendable {
                 feedback.append("- \(kind.rawValue) \(expression): \(error)")
             }
         }
-        throw ModuleError("Claude's rules didn't find the value", lastProblem)
+        throw ModuleError("\(name)'s rules didn't find the value", lastProblem)
     }
 
     /// Whole things found — objects, for a list's rows — which the expected

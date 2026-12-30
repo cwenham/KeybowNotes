@@ -65,11 +65,27 @@ final class DataSourcesModel {
     var message: String?
     var messageIsProblem = false
     var proposal: RuleFinder.Proposal?
+    /// Who suggested the proposal on show, when it was found.
+    var proposalAgent = ""
+    /// The agent chosen for Find It: its `providerID`, kept with the app's
+    /// settings so the tree editor's choice is the same.
+    var agentID = "" {
+        didSet {
+            AgentPreference.choose(agentID)
+            refreshAgent()
+        }
+    }
+    /// Who's asked, and whether they have a key: read with the sources, not
+    /// on every redraw.
+    private(set) var agentName = "Agent"
+    private(set) var agentReady = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var observer: NSObjectProtocol?
 
     init(module: DataModule) {
         self.module = module
+        let chosen = AgentPreference.chosenID.flatMap { AgentProviders.named($0) } ?? AgentProviders.preferred()
+        agentID = chosen?.providerID ?? ""
         reload()
         selection = sources.first?.id
         // A key press may find a value, or break a rule, while the window's open.
@@ -80,14 +96,21 @@ final class DataSourcesModel {
 
     func reload() {
         sources = module.sources
-        claudeReady = (ModuleRegistry.shared.module(id: ClaudeModule.id) as? ClaudeModule)?.isReady ?? false
+        refreshAgent()
         if let selection, !sources.contains(where: { $0.id == selection }) { self.selection = sources.first?.id }
     }
 
     var selected: DataSource? { sources.first { $0.id == selection } }
 
-    /// Whether Claude has a key: read with the sources, not on every redraw.
-    var claudeReady = false
+    /// The agent to ask: the chosen one, or the first there is.
+    var agent: (any AgentProvider)? {
+        AgentProviders.named(agentID) ?? AgentProviders.preferred()
+    }
+
+    private func refreshAgent() {
+        agentName = agent?.providerName ?? "Agent"
+        agentReady = agent?.isReady ?? false
+    }
 
     func add() {
         var number = 1
@@ -133,16 +156,24 @@ final class DataSourcesModel {
 
     // MARK: Asking and testing
 
-    /// Fetches a sample and has Claude write a rule for it.
+    /// Fetches a sample and has the chosen agent write a rule for it.
     func findIt(_ source: DataSource) {
         run {
             self.proposal = nil
             self.busy = "Fetching a sample…"
+            guard let agent = self.agent else {
+                throw ModuleError("There's no agent to ask", "Turn on Claude or DeepSeek, in Settings.")
+            }
+            guard agent.isReady else {
+                throw ModuleError("Finding the value needs \(agent.providerName)",
+                                  "Add your \(agent.providerName) API key in Settings → \(agent.providerName).")
+            }
             let sample = try await self.module.sample(source)
-            self.busy = "Asking Claude to find the value…"
-            let proposal = try await self.module.findRule(for: source, in: sample)
+            self.busy = "Asking \(agent.providerName) to find the value…"
+            let proposal = try await self.module.findRule(for: source, in: sample, agent: agent)
             self.proposal = proposal
-            self.say("Claude found “\(Self.short(proposal.value))”. Is that the value you want?")
+            self.proposalAgent = agent.providerName
+            self.say("\(agent.providerName) found “\(Self.short(proposal.value))”. Is that the value you want?")
         }
     }
 
@@ -370,7 +401,7 @@ private struct SourceDetail: View {
                             .onSubmit(saveKey)
                         Button("Save", action: saveKey).disabled(keyDraft.isEmpty)
                     }
-                    .help("Kept in the Keychain, and sent only to this source's server — never to Claude.")
+                    .help("Kept in the Keychain, and sent only to this source's server — never to an AI agent.")
                 }
             }
         }
@@ -378,24 +409,36 @@ private struct SourceDetail: View {
 
     private var valueSection: some View {
         Section {
+            if AgentProviders.all.count > 1 {
+                Picker("Agent", selection: Binding(get: { model.agentID }, set: { model.agentID = $0 })) {
+                    ForEach(AgentProviders.all.map { $0.providerID }, id: \.self) { id in
+                        let provider = AgentProviders.named(id)
+                        Text((provider?.providerName ?? id) + (provider?.isReady == true ? "" : " — no key"))
+                            .tag(id)
+                    }
+                }
+                .help("Who writes the rule. Each agent's key and model are in Settings.")
+                    .disabled(model.busy != nil)
+            }
             WideField(title: "The value you want", text: $source.wanted, prompt: "The current temperature, in Celsius")
-                .help("Describe it in your own words; Claude writes a rule to find it. Kept, to find it again if the API changes.\nExample: the time of the next train to London")
+                .help("Describe it in your own words; the agent writes a rule to find it. Kept, to find it again if the API changes.\nExample: the time of the next train to London")
             HStack {
-                Button(source.rule == nil ? "Find It with Claude" : "Find It Again") { model.findIt(source) }
-                    .disabled(!model.claudeReady || model.busy != nil || source.wanted.isEmpty || !model.problems(with: source).isEmpty)
+                Button(source.rule == nil ? "Find It with \(model.agentName)" : "Find It Again") { model.findIt(source) }
+                    .disabled(!model.agentReady || model.busy != nil || source.wanted.isEmpty || !model.problems(with: source).isEmpty)
                 if let busy = model.busy {
                     ProgressView().controlSize(.small)
                     Text(busy).foregroundStyle(.secondary)
                     Button("Cancel") { model.cancel() }
                 }
             }
-            if !model.claudeReady {
-                Text("Finding the value needs your Anthropic API key, in Settings → Claude.")
+            if !model.agentReady {
+                Text("Finding the value needs your \(model.agentName) API key, in Settings → \(model.agentName).")
                     .font(.caption).foregroundStyle(.orange)
             }
             if let proposal = model.proposal {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Claude suggests a \(proposal.rule.kind.title):").font(.callout.weight(.semibold))
+                    Text("\(model.proposalAgent.isEmpty ? model.agentName : model.proposalAgent) suggests a \(proposal.rule.kind.title):")
+                        .font(.callout.weight(.semibold))
                     Text(proposal.rule.expression).font(.body.monospaced()).textSelection(.enabled)
                     Text("It finds: \(DataSourcesModel.short(proposal.value))").font(.callout.weight(.semibold))
                     if !proposal.note.isEmpty { Text(proposal.note).font(.caption).foregroundStyle(.secondary) }
@@ -419,7 +462,7 @@ private struct SourceDetail: View {
         } header: {
             Text("The value")
         } footer: {
-            Text("Finding it sends a sample of the response and your description to Claude, once. Every key press after that applies the rule here, on this Mac.")
+            Text("Finding it sends a sample of the response and your description to \(model.agentName), once. Every key press after that applies the rule here, on this Mac.")
                 .font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -434,9 +477,9 @@ private struct SourceDetail: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("This rule has stopped finding its value.").font(.callout.weight(.semibold))
                         Text(broken).font(.caption)
-                        Text("The API may have changed. Claude can write a new rule from your description.").font(.caption)
+                        Text("The API may have changed. \(model.agentName) can write a new rule from your description.").font(.caption)
                         Button("Find It Again") { model.findIt(source) }
-                            .disabled(!model.claudeReady || model.busy != nil || source.wanted.isEmpty)
+                            .disabled(!model.agentReady || model.busy != nil || source.wanted.isEmpty)
                             .padding(.top, 4)
                     }
                 } icon: {
@@ -460,7 +503,7 @@ private struct SourceDetail: View {
                     .disabled(model.busy != nil)
                     .help("Fetch the source with its sample values and apply the rule")
             } else {
-                Text("No rule yet: describe the value above and use Find It with Claude.").foregroundStyle(.secondary)
+                Text("No rule yet: describe the value above and use Find It with \(model.agentName).").foregroundStyle(.secondary)
             }
             DisclosureGroup("Write the rule yourself", isExpanded: $editingRule) {
                 Picker("Kind", selection: $ruleKind) {

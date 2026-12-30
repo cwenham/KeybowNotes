@@ -17,6 +17,7 @@ public enum BuiltInModules {
     public static func registerAll(host: ModuleHost) {
         ModuleRegistry.shared.register(StopwatchModule(), host: host)
         ModuleRegistry.shared.register(ClaudeModule(), host: host)
+        ModuleRegistry.shared.register(DeepSeekModule(), host: host)
         ModuleRegistry.shared.register(DataModule(), host: host)
         ModuleRegistry.shared.register(LocationModule(), host: host)
         ModuleRegistry.shared.register(QuoteModule(), host: host)

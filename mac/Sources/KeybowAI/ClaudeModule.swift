@@ -12,8 +12,10 @@ import KeybowKit
 /// itself, where it's written among the text.
 /// The API key is kept in the Keychain by the host; the model and effort
 /// default to the Settings window's choices.
-public final class ClaudeModule: KeybowModule, @unchecked Sendable {
+public final class ClaudeModule: KeybowModule, AgentProvider, @unchecked Sendable {
     public static let id = "ai"
+    public var providerID: String { "claude" }
+    public var providerName: String { "Claude" }
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     /// Room for the thinking as well as the reply: thinking counts toward it.
     static let maxTokens = 16_000
@@ -133,21 +135,9 @@ public final class ClaudeModule: KeybowModule, @unchecked Sendable {
                                           maxTokens: maxTokens ?? Self.maxTokens, timeout: timeout ?? Self.timeout))
     }
 
-    /// A tool Claude may use while it works out its reply: its definition —
-    /// name, description and input schema — and what answers it. A thrown
-    /// error's text goes back to Claude as the tool's failure, for it to
-    /// work around.
-    public struct Tool: @unchecked Sendable {
-        public let definition: [String: Any]
-        public let answer: @Sendable ([String: Any]) async throws -> String
-
-        public init(_ definition: [String: Any], answer: @escaping @Sendable ([String: Any]) async throws -> String) {
-            self.definition = definition
-            self.answer = answer
-        }
-
-        var name: String { definition["name"] as? String ?? "" }
-    }
+    /// A tool Claude may use while it works out its reply. Shared with the
+    /// other agent providers, so the tree editor's tools fit any of them.
+    public typealias Tool = AgentTool
 
     /// How many times Claude may turn to its tools for one reply.
     static let toolRounds = 12

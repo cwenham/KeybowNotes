@@ -167,7 +167,7 @@ What it adds, all ignored by a Keybow:
 
 ## Designing in the app
 
-In KeybowNotes' *Design with Claude* window, you and the person talk while
+In KeybowNotes' *Design with an Agent* window, you and the person talk while
 the tree editor beside the conversation shows your draft, on a copy of their
 tree: they click through it, try it, and change it by hand. Nothing reaches
 their real tree until they add it.

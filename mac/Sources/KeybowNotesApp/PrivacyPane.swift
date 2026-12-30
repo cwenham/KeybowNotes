@@ -9,7 +9,7 @@ import KeybowLocation
 import SwiftUI
 
 /// Settings → Privacy: what macOS lets KeybowNotes do, each asked for from
-/// one place, and what Claude is sent.
+/// one place, and what the agents are sent.
 struct PrivacyPane: View {
     /// Watched by the window while this page shows.
     let access: MacAccess
@@ -67,7 +67,7 @@ struct PrivacyPane: View {
         claude
     }
 
-    // MARK: - What Claude is sent
+    // MARK: - What the agents are sent
 
     @ViewBuilder
     private var claude: some View {
@@ -85,17 +85,17 @@ struct PrivacyPane: View {
                 Text("Their names and entity IDs, so keys switch what's in the home.")
             }
         } header: {
-            Text("Designing Keypads with Claude")
+            Text("Designing Keypads with an Agent")
         } footer: {
             Text("What you write in the conversation always goes, with which keypads are plugged in. It goes to "
-                 + "Anthropic, with your API key.")
+                 + "the agent you choose — Claude or DeepSeek — with its API key.")
                 .font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
 
         Section {
-            Picker("Claude may see", selection: shared.music.detail) {
+            Picker("The agent may see", selection: shared.music.detail) {
                 ForEach(MusicSharing.Detail.allCases, id: \.self) { detail in
                     Text(Self.title(detail)).tag(detail)
                 }
@@ -109,7 +109,7 @@ struct PrivacyPane: View {
         } header: {
             Text("My Music Library")
         } footer: {
-            Text("Claude looks only when it makes music keys, and sees only what it asks for. AI agents asking through "
+            Text("An agent looks only when it makes music keys, and sees only what it asks for. AI agents asking through "
                  + "KeybowNotes' MCP server or AppleScript see no more than this either.")
                 .font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
@@ -143,7 +143,7 @@ struct PrivacyPane: View {
         } footer: {
             Text("What a {{#ai}} block may send. A key whose block uses something unticked doesn't run, and says why. "
                  + "The block's own words always go, and anything else it fills in. Data Sources' Find It sends "
-                 + "Claude the page it's looking at.")
+                 + "the agent you choose a sample of the page it's looking at.")
                 .font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -163,13 +163,13 @@ struct PrivacyPane: View {
     static func explanation(_ sharing: MusicSharing) -> String {
         let seen: String
         switch sharing.detail {
-        case .nothing: return "Claude isn't told there's a library. The tree editor lists your music all the same."
+        case .nothing: return "The agent isn't told there's a library. The tree editor lists your music all the same."
         case .genres: seen = "your genres"
         case .artists: seen = "your genres, and the artists in each"
         case .albums: seen = "your genres, the artists in each, and their albums"
         case .songs: seen = "your genres, artists and albums, and every song — your favourites among them"
         }
-        return "Claude can see \(seen), with how many songs and how often they're played."
+        return "An agent can see \(seen), with how many songs and how often they're played."
             + (sharing.playlists ? " And your playlists' names, with how many songs each has." : "")
     }
 }

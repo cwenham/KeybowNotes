@@ -5,10 +5,11 @@ import KeybowKit
 /// Values from APIs: `{{api.weather}}` is what the "weather" source's rule
 /// finds in its response; `{{api.weather.raw}}` is the whole response, for an
 /// `{{#ai}}` block to read. Sources are set up in their own window — a URL, a
-/// key if it needs one, and a description of the value — where Claude writes
-/// the rule once. After that each key press fetches and applies the rule on
-/// the Mac. When a rule stops finding its value the action stops, the source
-/// is marked, and the window offers to find it again.
+/// key if it needs one, and a description of the value — where an agent
+/// (Claude or DeepSeek) writes the rule once. After that each key press
+/// fetches and applies the rule on the Mac. When a rule stops finding its
+/// value the action stops, the source is marked, and the window offers to
+/// find it again.
 public final class DataModule: KeybowModule, @unchecked Sendable {
     public static let id = "api"
     /// Posted, with the module as its object, when a source changes.
@@ -113,14 +114,23 @@ public final class DataModule: KeybowModule, @unchecked Sendable {
         return try await fetcher.fetch(source, params: params, key: key(for: source.id), useCache: false)
     }
 
-    /// Claude's rule for what the source wants, checked against a sample.
-    public func findRule(for source: DataSource, in sample: Fetched) async throws -> RuleFinder.Proposal {
-        guard let claude = ModuleRegistry.shared.module(id: ClaudeModule.id) as? ClaudeModule, claude.isReady else {
-            throw ModuleError("Finding the value needs Claude", "Add your Anthropic API key in Settings → Claude.")
+    /// The chosen agent's rule for what the source wants, checked against a
+    /// sample. `chosen` is the provider picked in the window; without one,
+    /// the app's choice.
+    public func findRule(for source: DataSource, in sample: Fetched,
+                         agent chosen: (any AgentProvider)? = nil) async throws -> RuleFinder.Proposal {
+        guard let agent = chosen ?? AgentProviders.preferred() else {
+            throw ModuleError("Finding the value needs an agent",
+                              "Add an API key in Settings → Claude or Settings → DeepSeek.")
         }
-        let finder = RuleFinder { system, prompt, schema in
-            try await claude.ask(system: system, prompt: prompt, schema: schema)
+        guard agent.isReady else {
+            throw ModuleError("Finding the value needs \(agent.providerName)",
+                              "Add your \(agent.providerName) API key in Settings → \(agent.providerName).")
         }
+        let finder = RuleFinder(ask: { system, prompt, schema in
+            try await agent.ask(system: system, prompt: prompt, schema: schema, effort: nil,
+                                maxTokens: nil, timeout: nil)
+        }, name: agent.providerName)
         return try await finder.find(source.wanted, in: sample, secrets: [key(for: source.id)].compactMap { $0 })
     }
 

@@ -34,7 +34,7 @@ editable config file, rather than something reflashed onto the device.
 | Transport | USB CDC serial, on the **data** port, with the console left free for debugging; a Stream Deck over USB HID |
 | Mac app | Swift / SwiftUI, universal binary, minimum macOS 15 (Sequoia), menu-bar agent (`LSUIElement`) |
 | Config | An outline, `tree.md`, compiled to JSON in memory as it loads and whenever it changes (§4) |
-| Modules | Features beyond the built-in actions — the stopwatch, Claude, Home Assistant, the calendar, Spaces and windows, system controls, the CPU key and more — as separate Swift targets behind one interface in KeybowKit; see [MODULES.md](MODULES.md) |
+| Modules | Features beyond the built-in actions — the stopwatch, Claude and DeepSeek, Home Assistant, the calendar, Spaces and windows, system controls, the CPU key and more — as separate Swift targets behind one interface in KeybowKit; see [MODULES.md](MODULES.md) |
 
 Not sandboxed, and not distributed through the App Store: AppleScript automation
 makes sandboxing impractical.
@@ -348,8 +348,9 @@ answers only for an app that's open, so asking opens it out of sight first.
 System Settings doesn't announce a change, so the page looks again every two
 seconds while it shows.
 
-Below that, what Claude is sent, kept with the Claude module's settings and
-all of it until the person says otherwise:
+Below that, what the agents are sent, kept with the Claude module's settings —
+the shared policy for Claude and DeepSeek — and all of it until the person says
+otherwise:
 
 - **Designing trees:** the tree file; the names of apps and shortcuts; Home
   Assistant's entities — each sent with the first request, or not. What's
@@ -726,16 +727,16 @@ can't be read is set aside under another name, never overwritten.
 ### Data sources
 
 Values from APIs. Every API differs, and the value wanted may be deep in its
-response; writing a JSONPath or XPath for it is beyond most people. Claude can
-write it, but asking Claude on every key press would be slow, cost money on
-each press, and let the response — someone else's text — steer the model
-every time. So Claude is asked **once**, when a source is set up: from a sample
-response and the person's description it writes a rule (JSONPath, XPath or a
-regular expression), which the Mac checks against the sample before offering
-it. Every key press after that fetches the source and applies the rule
+response; writing a JSONPath or XPath for it is beyond most people. An agent —
+Claude or DeepSeek — can write it, but asking on every key press would be slow,
+cost money on each press, and let the response — someone else's text — steer
+the model every time. So the agent is asked **once**, when a source is set up:
+from a sample response and the person's description it writes a rule (JSONPath,
+XPath or a regular expression), which the Mac checks against the sample before
+offering it. Every key press after that fetches the source and applies the rule
 locally — deterministic, free and quick — and responses are kept for as long
 as each source says. When a rule stops finding its value the action stops,
-the source is marked, and the person asks Claude to find it again from the
+the source is marked, and the person asks the agent to find it again from the
 description they kept. A rule is never rewritten without them.
 
 Because a rule is fixed and applied by the Mac, a fetched value may go where
@@ -744,7 +745,7 @@ reads a fetched value is still a block, and stays out of those fields.
 
 The API's key lives in the Keychain and goes only to that API's server:
 requests don't follow redirects to other hosts, and the key is taken out of
-any sample sent to Claude.
+any sample sent to the agent.
 
 ### Date expressions
 
@@ -787,10 +788,11 @@ should explain a refusal rather than failing silently.
 | Network (Anthropic API) | `{{#ai}}` blocks: prompts go to `api.anthropic.com` with an API key from the Keychain. No permission prompt; the key is the gate |
 | Location Services | `{{location}}` and its parts, including in a data source's URL. Asked for when first needed. The app isn't under the hardened runtime; if it were, it would also need the `com.apple.security.personal-information.location` entitlement |
 | Local Network | `home` and `{{home.…}}`: talking to Home Assistant on your network. Asked for when first used. Plain http is allowed only to local hosts — `.local` names, names without dots, private address ranges |
-| Media & Apple Music | Reading the Music library through iTunesLibrary — the tree editor's lists of songs, albums, artists, genres and playlists, and Claude's `music_library` tool — without opening Music. Asked for when first read, or from Settings → Privacy; the packaged app only, since it needs `NSAppleMusicUsageDescription` |
+| Media & Apple Music | Reading the Music library through iTunesLibrary — the tree editor's lists of songs, albums, artists, genres and playlists, and the agent's `music_library` tool — without opening Music. Asked for when first read, or from Settings → Privacy; the packaged app only, since it needs `NSAppleMusicUsageDescription` |
 | Files on removable volumes | *Set Up a Keypad…*: reading a keypad's drive, and writing CircuitPython and the firmware to it. Asked for when the setup window first looks |
 | Automation (being controlled) | AppleScript, Shortcuts' *Run AppleScript* and the MCP server: macOS asks, once per app, whether it may control KeybowNotes |
-| Network (Anthropic API), drafting | *Design with Claude…*: the description, and — as Settings → Privacy allows — the tree file, the names of apps and shortcuts, Home Assistant's entities, and as much of the Music library as Claude asks for and is shared, go to `api.anthropic.com` with the person's key |
+| Network (Anthropic API), drafting | *Design with an Agent…* with Claude: the description, and — as Settings → Privacy allows — the tree file, the names of apps and shortcuts, Home Assistant's entities, and as much of the Music library as the agent asks for and is shared, go to `api.anthropic.com` with the person's key |
+| Network (DeepSeek API), drafting | *Design with an Agent…* with DeepSeek: the same, to `api.deepseek.com` with the person's DeepSeek key |
 | Accessibility | `text.insert`: pressing ⌘V in the app in front. `text.insertDirect`: setting the selected text, or typing. `{{selection}}`: reading the selected text, and sending ⌘C to apps that won't share it. `window`: moving and sizing the window in front. `spaces`: switching desktops through Mission Control. Asked for when first needed, or from Settings → Privacy |
 
 `url.open`, `clipboard.copy` and `maps.search` need nothing. `clock.timer` needs

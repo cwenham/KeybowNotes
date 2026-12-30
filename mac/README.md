@@ -97,9 +97,9 @@ Once installed it runs like any menu-bar app:
   (keypads, Open at login, dry run, selected text), Keys (brightness and
   timings), Overlay (which screen), Calendar & Reminders (the defaults), Tree
   File (which tree to load), Privacy, and a page for each module with settings
-  of its own — Claude, Location, Home Assistant. **Privacy** lists every
-  permission macOS asks about, with how it stands and a button to ask now, and
-  says what Claude is sent. Settings belong to this Mac and live in
+  of its own — Claude, DeepSeek, Location, Home Assistant. **Privacy** lists
+  every permission macOS asks about, with how it stands and a button to ask now,
+  and says what the agents are sent. Settings belong to this Mac and live in
   UserDefaults; the tree stays in its file. A timing slider overrides the
   file's value only once moved, and says which is in force.
 - **Logs** go to the unified log. From a terminal (zsh has its own `log`, hence the path):
@@ -137,7 +137,7 @@ rather than KeybowNotes; each app you drive asks once.
 | `--debug-snapshots <dir>` | write each overlay state as a PNG and log its window frame |
 | `--set-up-keypad` | open *Set Up a Keypad…* on launch |
 | `--troubleshoot` | open *Find a Missing Keypad…* on launch |
-| `--draft` | open *Design with Claude…* on launch |
+| `--draft` | open *Design with an Agent…* on launch |
 
 A development build sets keypads up from the repository's `firmware` folder;
 `KEYBOW_FIRMWARE` names another. For trying the setup window out,
@@ -146,7 +146,7 @@ A development build sets keypads up from the repository's `firmware` folder;
 `KEYBOW_HOME_DEMO=1` puts a made-up Home Assistant behind the editor's lists,
 its keys and `{{home.…}}` values. `KEYBOW_SETTINGS_PANE=privacy` (or `keys`, or a
 module's id, like `ai`) opens `--show-settings` at that page.
-`KEYBOW_DRAFT_WANTED` says something in *Design with Claude…* — with
+`KEYBOW_DRAFT_WANTED` says something in *Design with an Agent…* — with
 `KEYBOW_DEBUG_CLAUDE_REPLY` as Claude's answer — and `KEYBOW_DRAFT_THEN` says
 something more once that's answered; `KEYBOW_DRAFT_USE=1` then adds the draft.
 `KEYBOW_TROUBLESHOOT_DEMO=hub` (or `nodata`, `dataport`, `setup`) gives the
@@ -160,7 +160,7 @@ screen recording.
 window, it connects the window's undo, catches the keys the outline's text
 field would otherwise take (⌃⌘↑/↓, ⌘Return), and takes the menu's Save, Move
 and Add Child commands along the responder chain. The tree editor window is
-that component on the tree file; *Design with Claude* puts it in a split view
+that component on the tree file; *Design with an Agent* puts it in a split view
 beside the conversation, on a draft — a model made with `draft: true`, which is
 never saved. The model's `connectedKeypads` says which keypads are plugged in:
 USB, unless something else is given.

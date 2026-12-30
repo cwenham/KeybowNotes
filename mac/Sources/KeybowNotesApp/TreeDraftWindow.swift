@@ -3,17 +3,17 @@ import KeybowAI
 import KeybowKit
 import SwiftUI
 
-/// Designing keypads with Claude: a conversation on the left, and on the right
-/// the whole tree editor, on a working copy of the tree with Claude's draft in
-/// it — to click through, try, and change by hand. Each turn sends the draft
-/// as it stands, the person's own changes included, and Claude's new draft
-/// replaces it as one step to undo. Nothing reaches the tree until the person
-/// adds it.
+/// Designing keypads with an agent — Claude or DeepSeek: a conversation on
+/// the left, and on the right the whole tree editor, on a working copy of the
+/// tree with the agent's draft in it — to click through, try, and change by
+/// hand. Each turn sends the draft as it stands, the person's own changes
+/// included, and the agent's new draft replaces it as one step to undo.
+/// Nothing reaches the tree until the person adds it.
 @MainActor
 @Observable
 final class DesignModel {
     struct Message: Identifiable {
-        enum Kind { case you, claude, status, problem }
+        enum Kind { case you, agent, status, problem }
 
         let id = UUID()
         let kind: Kind
@@ -31,10 +31,21 @@ final class DesignModel {
     /// What may go with the first turn, from Settings → Privacy: read again
     /// as the window comes forward, since it's changed there.
     private(set) var sharing = ClaudeModule.Sharing()
+    /// The agent chosen to draft: its `providerID`, kept with the app's
+    /// settings so Data Sources' choice is the same.
+    var agentID = "" {
+        didSet {
+            AgentPreference.choose(agentID)
+            refreshAgent()
+        }
+    }
+    /// Who's asked, and whether they have a key.
+    private(set) var agentName = "Agent"
+    private(set) var agentReady = false
 
     var input = ""
     private(set) var messages: [Message] = []
-    /// While Claude's working: since when, and doing what.
+    /// While the agent's working: since when, and doing what.
     private(set) var working: (since: Date, step: String)?
     /// Where the draft is in the working copy, once there is one.
     private(set) var drafted: TreeDraft.Scope?
@@ -61,6 +72,9 @@ final class DesignModel {
         editor.showTreesInUse()
         keypad = editor.keypad
         refreshSharing()
+        let chosen = AgentPreference.chosenID.flatMap { AgentProviders.named($0) } ?? AgentProviders.preferred()
+        agentID = chosen?.providerID ?? ""
+        refreshAgent()
     }
 
     func refreshSharing() {
@@ -75,15 +89,21 @@ final class DesignModel {
         if sharing.apps { parts.append("the names of your apps and shortcuts") }
         if sharing.home { parts.append("your Home Assistant devices") }
         if sharing.music.isShared, MusicLibrary.canAsk {
-            parts.append(sharing.music == .everything ? "your music library, as Claude looks through it"
+            parts.append(sharing.music == .everything ? "your music library, as the agent looks through it"
                          : "your music library's \(sharing.music.summary)")
         }
         guard !parts.isEmpty else { return nil }
         return parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
     }
 
-    var claudeIsReady: Bool {
-        (ModuleRegistry.shared.module(id: ClaudeModule.id) as? ClaudeModule)?.isReady ?? false
+    /// The agent to ask: the chosen one, or the first there is.
+    var agent: (any AgentProvider)? {
+        AgentProviders.named(agentID) ?? AgentProviders.preferred()
+    }
+
+    private func refreshAgent() {
+        agentName = agent?.providerName ?? "Agent"
+        agentReady = agent?.isReady ?? false
     }
 
     var hasUnaddedChanges: Bool {
@@ -118,10 +138,10 @@ final class DesignModel {
 
     func send() {
         let said = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !said.isEmpty, working == nil, claudeIsReady else { return }
+        guard !said.isEmpty, working == nil, agentReady else { return }
         input = ""
         messages.append(Message(kind: .you, text: said))
-        working = (Date(), drafted == nil ? "Claude is drafting…" : "Claude is thinking…")
+        working = (Date(), drafted == nil ? "\(agentName) is drafting…" : "\(agentName) is thinking…")
         task = Task { await converse(said) }
     }
 
@@ -133,8 +153,8 @@ final class DesignModel {
         let turnsBefore = turns
         defer { working = nil }
         do {
-            guard let claude = ModuleRegistry.shared.module(id: ClaudeModule.id) as? ClaudeModule else {
-                throw Automation.Problem("Claude isn't here.")
+            guard let agent = agent else {
+                throw Automation.Problem("There's no agent to ask.")
             }
             let system = TreeDraft.system(guide: try AgentGuide.text(), catalog: AgentGuide.catalog())
             if let drafted {
@@ -143,14 +163,14 @@ final class DesignModel {
                 if context == nil {
                     setStep("Gathering what's here…")
                     context = await gather()
-                    setStep("Claude is drafting…")
+                    setStep("\(agent.providerName) is drafting…")
                 }
                 turns = [("user", TreeDraft.request(said, scope: chosen, document: editor.document, context: context!))]
             }
-            var reply = try await ask(claude, system)
+            var reply = try await ask(agent, system)
             if var outline = TreeDraft.outline(in: reply) {
                 if let mistakes = TreeDraft.mistakes(outline) {
-                    setStep("Claude is correcting its draft…")
+                    setStep("\(agent.providerName) is correcting its draft…")
                     turns.append(("assistant", reply))
                     turns.append(("user", """
                         KeybowNotes found mistakes in that outline:
@@ -163,13 +183,13 @@ final class DesignModel {
 
                         Correct every one, and answer the same way: the whole outline, then a short note.
                         """))
-                    reply = try await ask(claude, system)
+                    reply = try await ask(agent, system)
                     outline = TreeDraft.outline(in: reply) ?? outline
                 }
                 try apply(outline)
                 turns.append(("assistant", reply))
                 let note = TreeDraft.note(in: reply)
-                if !note.isEmpty { messages.append(Message(kind: .claude, text: note)) }
+                if !note.isEmpty { messages.append(Message(kind: .agent, text: note)) }
                 var status = "The draft is in the editor: click through it, try it, change it."
                 if let mistakes = TreeDraft.mistakes(outline) {
                     status += " It still has mistakes — what they touch is left out:\n" + mistakes
@@ -181,7 +201,7 @@ final class DesignModel {
             } else {
                 // Only answering: nothing changes.
                 turns.append(("assistant", reply))
-                messages.append(Message(kind: .claude, text: reply.trimmingCharacters(in: .whitespacesAndNewlines)))
+                messages.append(Message(kind: .agent, text: reply.trimmingCharacters(in: .whitespacesAndNewlines)))
             }
         } catch is CancellationError {
             turns = turnsBefore
@@ -197,31 +217,32 @@ final class DesignModel {
 
     /// The conversation as sent: every earlier draft left out, since the
     /// newest is in the person's last turn.
-    private func ask(_ claude: ClaudeModule, _ system: String) async throws -> String {
+    private func ask(_ agent: any AgentProvider, _ system: String) async throws -> String {
         let sent = turns.map { turn in turn.role == "assistant" ? (turn.role, TreeDraft.withoutOutline(turn.text)) : turn }
-        return try await claude.converse(system: system, turns: sent, tools: tools, effort: "medium", maxTokens: 32_000,
-                                         timeout: 600)
+        return try await agent.converse(system: system, turns: sent, tools: tools, effort: "medium",
+                                        maxTokens: 32_000, timeout: 600)
     }
 
-    /// What Claude may look at as it drafts: the Music library, as much of
-    /// it as Settings → Privacy shares — read the first time Claude asks,
+    /// What the agent may look at as it drafts: the Music library, as much of
+    /// it as Settings → Privacy shares — read the first time the agent asks,
     /// which is when macOS asks you whether it may be.
-    private var tools: [ClaudeModule.Tool] {
+    private var tools: [AgentTool] {
         let shared = sharing.music
         guard context?.music == true, shared.isShared else { return [] }
-        let step = working?.step ?? "Claude is drafting…"
-        return [ClaudeModule.Tool(MusicQuery.tool(sharing: shared)) { [weak self] input in
+        let step = working?.step ?? "\(agentName) is drafting…"
+        let name = agentName
+        return [AgentTool(MusicQuery.tool(sharing: shared)) { [weak self] input in
             let query = try MusicQuery(input: input)
             // Refused before the library is read: nothing more is looked at.
             if let refusal = shared.refusal(query) { throw refusal }
-            await self?.setStep("Claude is looking through your music…")
+            await self?.setStep("\(name) is looking through your music…")
             defer { Task { @MainActor in self?.setStep(step) } }
             return try await MusicLibrary.shared.contents().answer(query, sharing: shared)
         }]
     }
 
-    /// Claude's outline into the working copy, replacing the last draft — and
-    /// what that draft added that the tree didn't have.
+    /// The agent's outline into the working copy, replacing the last draft —
+    /// and what that draft added that the tree didn't have.
     private func apply(_ outline: String) throws {
         var document = editor.document
         document.lists.removeAll { list in !original.lists.contains { $0.name == list.name } }
@@ -239,7 +260,7 @@ final class DesignModel {
                 drafted = scope
             }
         }
-        editor.replace(with: document, name: "Claude's Draft")
+        editor.replace(with: document, name: "\(agentName)'s Draft")
         switch drafted {
         case .keypad(let index)?: editor.keypad = index
         case .tree(let tree, let index)?:
@@ -322,7 +343,7 @@ final class DesignModel {
     }
 }
 
-/// The conversation side of Design with Claude; the editor component is
+/// The conversation side of Design with an Agent; the editor component is
 /// beside it, in the window's split view.
 struct DesignConversationView: View {
     @Bindable var model: DesignModel
@@ -340,18 +361,21 @@ struct DesignConversationView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "wand.and.stars").font(.system(size: 22)).foregroundStyle(.tint)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Design with Claude").font(.title3.weight(.semibold))
+                        Text("Design with \(model.agentName)").font(.title3.weight(.semibold))
                         Text(model.drafted == nil ? "Say what you'd like your keypads for."
                              : "Drafting \(model.aboutDraft).")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
+                    Spacer(minLength: 8)
+                    agentPicker
                 }
-                if !model.claudeIsReady {
+                if !model.agentReady {
                     HStack {
-                        Label("Needs your Anthropic API key, in Settings → Claude.", systemImage: "key.fill")
+                        Label("Needs your \(model.agentName) API key, in Settings → \(model.agentName).",
+                              systemImage: "key.fill")
                             .foregroundStyle(.orange).font(.callout)
                         Spacer()
-                        Button("Settings…") { openSettings(.module(ClaudeModule.id)) }.controlSize(.small)
+                        Button("Settings…") { openSettings(.module(model.agentID)) }.controlSize(.small)
                     }
                 }
                 if model.drafted == nil, model.messages.isEmpty { setup }
@@ -399,10 +423,25 @@ struct DesignConversationView: View {
                 Spacer()
                 Button("Change…") { openSettings(.privacy) }.controlSize(.small)
             }
-            Text("It goes to Anthropic with your key. Your tree changes only when you add the draft.")
+            Text("It goes to \(model.agentName) with your key. Your tree changes only when you add the draft.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)
+    }
+
+    /// Who drafts the trees: the same choice Data Sources' Find It uses.
+    private var agentPicker: some View {
+        Picker("Agent", selection: $model.agentID) {
+            ForEach(AgentProviders.all.map { $0.providerID }, id: \.self) { id in
+                let provider = AgentProviders.named(id)
+                Text((provider?.providerName ?? id) + (provider?.isReady == true ? "" : " — no key"))
+                    .tag(id)
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .disabled(model.working != nil)
+        .help("Who drafts the trees. Each agent's key and model are in Settings.")
     }
 
     private var keypadPicker: some View {
@@ -453,7 +492,7 @@ struct DesignConversationView: View {
                     .padding(10)
                     .background(Color.accentColor.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
             }
-        case .claude:
+        case .agent:
             Text(Self.markdown(message.text))
                 .textSelection(.enabled)
                 .padding(10)
@@ -496,13 +535,13 @@ struct DesignConversationView: View {
                 Button("Send", action: model.send)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.working != nil
-                              || !model.claudeIsReady)
+                              || !model.agentReady)
             }
         }
     }
 }
 
-/// Design with Claude's window: the conversation, and the tree editor
+/// Design with an Agent's window: the conversation, and the tree editor
 /// component on the draft, side by side.
 @MainActor
 final class DesignWindowController: NSWindowController, NSWindowDelegate {
@@ -527,7 +566,7 @@ final class DesignWindowController: NSWindowController, NSWindowDelegate {
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 800),
                               styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        window.title = "Design with Claude"
+        window.title = "Design with an Agent"
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self

@@ -66,10 +66,10 @@ it. Nothing the editor knows is kept anywhere but the outline.
 - **Outline** on the left; **inspector** at top right; **keypad** at bottom right.
 - The window opens from the menu bar: **Edit Tree…** (⌘E).
 
-The same editor is the right half of *Design with Claude…*, on a working copy
-with Claude's draft in it: everything works as here, but there's no Save — the
-draft goes into the tree with *Add to My Tree* — and each new draft from Claude
-is one step for ⌘Z. See [AUTOMATION.md](AUTOMATION.md#design-with-claude).
+The same editor is the right half of *Design with an Agent…*, on a working copy
+with the agent's draft in it: everything works as here, but there's no Save —
+the draft goes into the tree with *Add to My Tree* — and each new draft from the
+agent is one step for ⌘Z. See [AUTOMATION.md](AUTOMATION.md#design-with-an-agent).
 
 ### Keypads
 
@@ -538,7 +538,7 @@ tree then becomes something you can feel as well as see.
   one for undo, and recompiles (a few milliseconds for hundreds of nodes).
 - `TreeEditorViewController` — the editor as one component: the tabs, the
   outline, the inspector and the keypad, for any window to hold — the editor's
-  own, or *Design with Claude*'s.
+  own, or *Design with an Agent*'s.
 - `EditorWindowController` — the editor's window, save and close.
 - `OutlinePane` — an `NSOutlineView`, editing rows with its own field editor,
   `OutlineFieldEditor`, which completes what's typed in the brackets from

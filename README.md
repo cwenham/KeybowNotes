@@ -44,7 +44,7 @@ kind — copy what you like into your own.
   [windows and the Mac](#windows-and-the-macs-own-controls),
   [your home](#home-assistant), [values from APIs](#values-from-apis)
 - [Values](#values), [four trees, pages and several keypads](#four-trees-pages-and-several-keypads)
-- [The tree editor](#the-tree-editor), [Design with Claude](#design-with-claude),
+- [The tree editor](#the-tree-editor), [Design with an Agent](#design-with-an-agent),
   [from other apps and AI agents](#from-other-apps-and-ai-agents)
 - [Getting started](#getting-started)
 
@@ -370,13 +370,14 @@ Bring a live value from a web API into whatever a key writes or opens: the
 temperature, an exchange rate, the next train, a parcel's status. In
 *Data Sources*, from the menu bar, give the API's address and its key if it needs
 one, then describe the value you want in your own words — *today's sunset time where
-I am*. Claude reads a sample of the response and writes a rule that finds the value —
-a JSONPath, an XPath or a regular expression — which the app tries on the sample
-before showing you what it finds.
+I am*. The agent you choose — Claude or DeepSeek — reads a sample of the response
+and writes a rule that finds the value — a JSONPath, an XPath or a regular
+expression — which the app tries on the sample before showing you what it finds.
+Choose the agent at the top of the value's section, beside the description.
 
-<img src="docs/images/data-sources.png" width="640" alt="The Data Sources window: a list of sources on the left; on the right, the sunset source's URL with its latitude and longitude placeholders, sample values, the description of the value wanted, and Claude's suggested rule, $.daily.sunset[0], with the value it finds and buttons to use or discard it">
+<img src="docs/images/data-sources.png" width="640" alt="The Data Sources window: a list of sources on the left; on the right, the sunset source's URL with its latitude and longitude placeholders, sample values, the description of the value wanted, and the agent's suggested rule, $.daily.sunset[0], with the value it finds and buttons to use or discard it">
 
-That's the only time Claude is asked. From then on, each key press fetches the API
+That's the only time the agent is asked. From then on, each key press fetches the API
 and applies the rule on your Mac — no model in the loop, and responses kept for as
 long as you choose:
 
@@ -389,7 +390,7 @@ The URL's placeholders — `{{lat}}` and `{{lon}}` here — come from the tree, 
 other value. Use `{{location.latitude}}` and `{{location.longitude}}` in the URL
 instead, and the source follows your laptop about. A fetched value may go in a link or a phone number, since a fixed rule
 picks it, not a model. If the API changes and the rule stops finding its value, the
-key says so, the menu bar flags the source, and Claude can find it again from your
+key says so, the menu bar flags the source, and the agent can find it again from your
 description. API keys stay in the Keychain and go only to their own API.
 
 ## Values
@@ -466,21 +467,22 @@ templates and completes keywords, fields, `{{values}}` and `If`/`Else` steps,
 with the tree editor's own help. It knows a KeybowNotes file from other
 Markdown by where it is and what's in it, and switches to its mode by itself.
 
-**Modules** — the stopwatch, Claude blocks, data sources, location, quotes,
+**Modules** — the stopwatch, Claude blocks and DeepSeek, data sources, location, quotes,
 displays, Ask, window moving, Exposé, Spaces, meetings, Home Assistant and the Mac's own
 controls are modules: separate code that plugs in through one interface, adding
 actions, template blocks, values, settings and menu commands. See
 [docs/MODULES.md](docs/MODULES.md).
 
-## Design with Claude
+## Design with an Agent
 
-*Design with Claude…*, from the menu bar, is a conversation about your keypads
-beside the tree editor. Say what you'd like the keys for, in your own words, and
-Claude's draft appears in the editor — a new keypad, or a redraft of one you
-have. Click through it, try the tabs, change anything by hand, and ask for
-changes as you would a person. Your tree changes only when you add the draft.
+*Design with an Agent…*, from the menu bar, is a conversation about your keypads
+beside the tree editor. Choose Claude or DeepSeek at the top, say what you'd like
+the keys for, in your own words, and the agent's draft appears in the editor — a
+new keypad, or a redraft of one you have. Click through it, try the tabs, change
+anything by hand, and ask for changes as you would a person. Your tree changes
+only when you add the draft.
 
-![Design with Claude: on the left, a request for a podcast-recording keypad and Claude's reply; on the right, the drafted Record, Lights and Notes branches in the tree editor](docs/images/design-with-claude.png)
+![Design with an Agent: on the left, a request for a podcast-recording keypad and the agent's reply; on the right, the drafted Record, Lights and Notes branches in the tree editor](docs/images/design-with-claude.png)
 
 What goes with your request — your tree, the names of your apps and shortcuts,
 your Home Assistant devices, as much of your Music library as you choose — is
@@ -515,9 +517,10 @@ See [docs/AUTOMATION.md](docs/AUTOMATION.md).
   library.
 - A Mac with **macOS 15 Sequoia** or later — Apple silicon or Intel.
 - **Xcode 16** or later to build it (Swift 6).
-- Optional: an **Anthropic API key** for `{{#ai}}` blocks, data sources and
-  *Design with Claude*; an **iPhone** on the same Apple Account for calls; and
-  **Home Assistant** for your home.
+- Optional: an **Anthropic API key** for `{{#ai}}` blocks, and an Anthropic or
+  **DeepSeek API key** for data sources and *Design with an Agent*; an
+  **iPhone** on the same Apple Account for calls; and **Home Assistant** for your
+  home.
 
 ## Getting started
 
@@ -543,7 +546,7 @@ See [docs/AUTOMATION.md](docs/AUTOMATION.md).
    `keybow setup` does the same from Terminal. To do it by hand instead, see
    [firmware/README.md](firmware/README.md).
 4. **Make the tree your own** — choose *Edit Tree…* from the menu bar (⌘E), or
-   *Design with Claude…*. The language is described in
+   *Design with an Agent…*. The language is described in
    [docs/CONFIG-LANGUAGE.md](docs/CONFIG-LANGUAGE.md), and every field in the
    editor explains itself.
 5. **Try things safely** — *Dry Run* in the menu shows what a key would do without
@@ -581,10 +584,10 @@ macOS asks the first time each is needed:
 
 **Settings → Privacy** has them all in one place: how each stands, a button to
 ask now rather than mid-keypress, and a way to System Settings for one that's
-been refused. Below them, it says what Claude is sent. For *Design with
-Claude*: your tree file, the names of your apps and shortcuts, and your Home
-Assistant devices, each ticked or not; and how much of your Music library
-Claude may look through — nothing, its genres, its artists too, its albums
+been refused. Below them, it says what the agents are sent. For *Design with an
+Agent*: your tree file, the names of your apps and shortcuts, and your Home
+Assistant devices, each ticked or not; and how much of your Music library the
+agent may look through — nothing, its genres, its artists too, its albums
 too, or every song — and whether your playlists' names go with it. Agents
 reading the library through the MCP server see no more. For `{{#ai}}` blocks:
 the selected text, the clipboard, images and PDFs on it, where you are, and
@@ -599,8 +602,8 @@ through AppleScript rules that out.
 - [docs/CONFIG-LANGUAGE.md](docs/CONFIG-LANGUAGE.md) — the tree, actions, values,
   templates and `{{#ai}}` blocks
 - [docs/TREE-EDITOR.md](docs/TREE-EDITOR.md) — the editor, its keys and its panes
-- [docs/MODULES.md](docs/MODULES.md) — the module interface, the stopwatch and
-  Claude
+- [docs/MODULES.md](docs/MODULES.md) — the module interface, the stopwatch,
+  Claude and DeepSeek
 - [docs/AUTOMATION.md](docs/AUTOMATION.md) — AppleScript, Shortcuts, the MCP
   server for AI agents, and designing your trees with Claude
 - [docs/AGENT-GUIDE.md](docs/AGENT-GUIDE.md) — what AI agents are told about

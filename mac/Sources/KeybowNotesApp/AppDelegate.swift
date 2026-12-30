@@ -525,7 +525,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         addItem(to: menu, "Edit Tree…", #selector(openEditor), key: "e")
         addItem(to: menu, "Set Up a Keypad…", #selector(openKeypadSetup))
         addItem(to: menu, "Find a Missing Keypad…", #selector(openTroubleshooter))
-        addItem(to: menu, "Design with Claude…", #selector(openDraft))
+        addItem(to: menu, "Design with an Agent…", #selector(openDraft))
         addItem(to: menu, "Settings…", #selector(openSettings), key: ",")
         addItem(to: menu, "Reload Config", #selector(reloadConfig), key: "r")
         addItem(to: menu, "Open Config Folder", #selector(openConfigFolder))
@@ -669,8 +669,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openDraft() { showDraft() }
 
-    /// A conversation with Claude about the trees, beside a draft of them in
-    /// the editor. Opened afresh, on the tree as it is, once it's been closed.
+    /// A conversation with an agent — Claude or DeepSeek — about the trees,
+    /// beside a draft of them in the editor. Opened afresh, on the tree as it
+    /// is, once it's been closed.
     private func showDraft() {
         if designWindow?.window?.isVisible != true {
             let outline = AppLocations.outline(for: store.url)

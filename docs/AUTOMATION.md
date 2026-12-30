@@ -118,7 +118,7 @@ Its tools:
 | `replace_tree` | A whole tree, from outline text |
 | `add_keypad` | A keypad section with trees of its own |
 | `run_entry` | Runs an entry, for real |
-| `music_library` | What's in the Music library — genres, artists, albums, songs, favourites, playlists — the most played first; no more than Settings → Privacy shares with Claude |
+| `music_library` | What's in the Music library — genres, artists, albums, songs, favourites, playlists — the most played first; no more than Settings → Privacy shares with agents |
 | `stopwatch` | start, stop, lap, reset, toggle or read |
 
 And a prompt, `design_keypad`, that starts an agent off on designing trees for
@@ -133,14 +133,15 @@ opened if it isn't running.
 The guide the agent reads is [AGENT-GUIDE.md](AGENT-GUIDE.md), followed by
 [CONFIG-LANGUAGE.md](CONFIG-LANGUAGE.md).
 
-## Design with Claude
+## Design with an Agent
 
-*Design with Claude…*, in the menu bar, is a conversation about your keypads,
-beside a draft of them. It needs your Anthropic API key, in Settings → Claude.
+*Design with an Agent…*, in the menu bar, is a conversation about your keypads,
+beside a draft of them. Choose **Claude** or **DeepSeek** at the top; it needs
+that agent's API key, in Settings → Claude or Settings → DeepSeek.
 
 On the left is the conversation; on the right, the whole tree editor — outline,
-inspector and keypad — on a working copy of your tree with Claude's draft in it.
-Click through the draft as you would your own tree, try the tabs, see which
+inspector and keypad — on a working copy of your tree with the agent's draft in
+it. Click through the draft as you would your own tree, try the tabs, see which
 keys light in which colours, and change anything by hand. Your tree changes
 only when you add the draft.
 
@@ -150,25 +151,25 @@ only when you add the draft.
    Each can be ticked or not: your tree file, so the draft fits with it and
    uses your contacts, projects and lists; the names of your apps and
    shortcuts, so it uses the ones you have; and your Home Assistant devices.
-   And how much of your Music library Claude may look through when it makes
+   And how much of your Music library the agent may look through when it makes
    music keys: nothing; your genres; your artists too; your albums too; or
    every song, your favourites among them — each with how often it's played —
    and, if ticked, your playlists' names. Ask for "my top 4 genres, then the
-   top 4 artists in each". Claude is offered only what's shared, and a question
-   about more is refused before the library is read. The first look asks you
-   for Media & Apple Music access. It all goes to Anthropic with your key, and
-   of your library only what Claude asks for.
+   top 4 artists in each". The agent is offered only what's shared, and a
+   question about more is refused before the library is read. The first look
+   asks you for Media & Apple Music access. It all goes to the agent with your
+   key, and of your library only what the agent asks for.
 2. **Say what you'd like** the keypads for, in your own words: the apps you
    use, what you do again and again, the people you message, the lamps you
-   switch. Claude is told what KeybowNotes can do — the same guide an agent
+   switch. The agent is told what KeybowNotes can do — the same guide an agent
    reads, the language, and the action types here, modules' included — and
-   its draft appears in the editor. If the outline has mistakes, Claude is
+   its draft appears in the editor. If the outline has mistakes, the agent is
    shown them and asked once to correct them.
 3. **Ask for changes,** as you would a person — "put the lamps on a page of
    their own", "add a key to message Sam". Each turn sends the draft as it
-   stands, with anything you've changed by hand, and Claude's new draft
+   stands, with anything you've changed by hand, and the agent's new draft
    replaces it in one step: ⌘Z in the editor goes back to the one before.
-   Ask a question, and Claude just answers; the draft stays as it is.
+   Ask a question, and the agent just answers; the draft stays as it is.
 4. **Add to My Tree** puts the draft in your tree — a new section, or the
    trees you chose to redraft — with any lists, contacts and projects it
    added. Go on talking afterwards, and **Update My Tree** puts the changes in
@@ -177,7 +178,8 @@ only when you add the draft.
    editor sets which keypad it's for.
 
 The long, unchanging parts of each request — the guide, and what you sent
-about your tree — are cached by Anthropic for a few minutes, so a
-conversation costs much less than its first turn each time. Drafting uses the
-model in Settings → Claude, with at least medium effort; a turn can take a
-minute or two. Closing the window with a draft you haven't added asks first.
+about your tree — are cached by Claude for a few minutes, so a conversation
+costs much less than its first turn each time; DeepSeek sends them again each
+turn. Drafting uses the chosen agent's model from its Settings page; Claude is
+asked for at least medium effort. A turn can take a minute or two. Closing the
+window with a draft you haven't added asks first.

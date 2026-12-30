@@ -138,6 +138,14 @@ final class RuleFinderTests: XCTestCase {
         XCTAssertFalse(prompt.contains("temp_c"))
     }
 
+    func testTheAgentsOwnNameIsUsedInMessages() async {
+        let claude = ScriptedClaude([ScriptedClaude.rule("jsonpath", "", expecting: "", found: false,
+                                                         explanation: "No wind in it.")])
+        await assertModuleError({ try await RuleFinder(ask: claude.ask, name: "DeepSeek")
+                                    .find("The wind speed", in: self.sample) },
+                                "DeepSeek couldn't find that in the response", detail: "No wind in it.")
+    }
+
     func testCancellingStopsBeforeAsking() async {
         let claude = ScriptedClaude([ScriptedClaude.rule("jsonpath", "$.current.temp_c", expecting: "14.2")])
         let task = Task { try await RuleFinder(ask: claude.ask).find("The temperature", in: sample) }

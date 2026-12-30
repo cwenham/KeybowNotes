@@ -1506,7 +1506,7 @@ Any text in an action, and every template, can use placeholders:
 | `{{project.path\|}}` | an empty fallback: missing is fine |
 | `{{date:yyyy-MM-dd}}` | a date built-in with a format |
 | `{{selection}}` | the text selected in the app in front when the key was pressed |
-| `{{api.weather}}` | a value fetched from an API, found by a rule Claude wrote once (below) |
+| `{{api.weather}}` | a value fetched from an API, found by a rule an agent wrote once (below) |
 | `{{location.latitude}}` | where this Mac is (below) |
 | `{{home.sensor.outdoor_temperature}}` | an entity's state in Home Assistant (below) |
 | `{{event.title}}` | the meeting under way, and the day's agenda (below) |
@@ -1621,7 +1621,7 @@ Data Sources…* in the menu bar's menu:
 - **An API key**, if it needs one — sent as a Bearer token, in a header of its
   own (`X-API-Key` unless you name another) or as a query parameter (`key`
   unless you name another). It's kept in the Keychain, sent only to that
-  source's server, and never to Claude. It isn't a placeholder — there's no
+  source's server, and never to an AI agent. It isn't a placeholder — there's no
   `{{key}}` — so leave it out of the URL: for `?apiKey=…`, choose *In the URL's
   query* and name the parameter `apiKey`.
 - **How long to keep a response:** from every time to a day. Each URL is kept
@@ -1629,25 +1629,26 @@ Data Sources…* in the menu bar's menu:
 - **The value you want,** in your own words: *the current temperature, in
   Celsius*.
 
-**Find It with Claude** fetches a sample and sends it, with your description,
-to Claude — the model and effort in Settings → Claude. Claude writes a **rule**:
+**Find It with Claude** — or with DeepSeek, if that's the agent chosen — fetches
+a sample and sends it, with your description, to the agent — the model in its
+own page in Settings. The agent writes a **rule**:
 a JSONPath for JSON (`$.current.temp_c`), an XPath for XML or HTML
 (`//item[1]/title`), or a regular expression whose first group is the value.
 KeybowNotes tries the rule on the sample itself, and if it finds nothing, or
-something other than what Claude expected, tells Claude and asks again, up to
-three times. You see what the rule finds, and keep it with **Use This Rule**.
+something other than what the agent expected, tells the agent and asks again, up
+to three times. You see what the rule finds, and keep it with **Use This Rule**.
 You can also write a rule yourself.
 
-That's the only time Claude is asked. **Every key press after that** fetches the
-source (or uses the kept response) and applies the rule on the Mac: no Claude,
-no cost, no waiting on a model. The overlay shows *Fetching weather…* with the
-same timer and **Cancel** as a block.
+That's the only time the agent is asked. **Every key press after that** fetches
+the source (or uses the kept response) and applies the rule on the Mac: no
+agent, no cost, no waiting on a model. The overlay shows *Fetching weather…*
+with the same timer and **Cancel** as a block.
 
 **When a rule stops finding its value** — the API changed, or sent an error
 page — the action stops, saying which source, and the source is marked: in the
 window, and as *⚠︎ weather needs fixing* in the menu bar's menu. **Find It
-Again** asks Claude for a new rule from the description you kept; **Test Now**
-tries the current one.
+Again** asks the chosen agent for a new rule from the description you kept;
+**Test Now** tries the current one.
 
 For a source whose URL takes values — a search — finding nothing can be the
 right answer: a word with no Wikipedia page. So for one of those, finding
@@ -1956,7 +1957,7 @@ Attribute values can hold placeholders, filled in from the key:
   They go 16 deep at most.
 - **From a data source**, a list goes through each thing its rule finds. For
   a table, describe the source's value as a list of things — *each open
-  issue, with its title and number* — and Claude writes a rule that finds
+  issue, with its title and number* — and the chosen agent writes a rule that finds
   each one whole (`$.items[*]`); its fields are the columns. From XML or
   HTML, each element's attributes and child elements are its columns; from a
   regular expression, each match's groups, by number and by name. Finding

@@ -243,10 +243,10 @@ struct SettingsView: View {
                     ModuleSettingRow(module: id, setting: setting)
                 }
             }
-            if id == ClaudeModule.id {
+            if let provider = ModuleRegistry.shared.module(id: id) as? any AgentProvider {
                 Section {
                     HStack {
-                        Text("What Claude is sent — your tree, your music, the selected text — is chosen in Privacy.")
+                        Text("What \(provider.providerName) is sent — your tree, your music, the selected text — is chosen in Privacy.")
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("Privacy…") { settings.pane = .privacy }

@@ -29,6 +29,25 @@ final class KeyRendererTests: XCTestCase {
         XCTAssertGreaterThan(b, 180)
     }
 
+    func testATextsSizeIsWorkedOutOnce() {
+        let sizes = FittedSizes()
+        let fit = FittedSizes.Fit(text: "23%", box: CGSize(width: 60, height: 40), largest: 26, smallest: 10, lines: 1)
+        let wider = FittedSizes.Fit(text: "23%", box: CGSize(width: 70, height: 40), largest: 26, smallest: 10, lines: 1)
+        let found = FittedSizes.Size(points: 20, isWhole: true)
+        let larger = FittedSizes.Size(points: 24, isWhole: true)
+        XCTAssertEqual(sizes.size(for: fit) { found }, found)
+        XCTAssertEqual(sizes.size(for: fit) { XCTFail("known already"); return larger }, found)
+        XCTAssertEqual(sizes.size(for: wider) { larger }, larger, "a different box is a different size")
+    }
+
+    func testAKeyDrawnAgainLooksTheSame() throws {
+        // One that fits, and one that's cut short however small it is.
+        for value in ["100%", "a reading far too long for a key"] {
+            let face = KeyFace(colour: .off, reading: LiveKeyReading(value: value, caption: "CPU", level: 1))
+            XCTAssertEqual(try XCTUnwrap(renderer.jpeg(face)), try XCTUnwrap(renderer.jpeg(face)), value)
+        }
+    }
+
     func testTheJPEGIsTurnedHalfATurn() throws {
         // A light top-left corner, as drawn upright, ends up bottom-right.
         let face = KeyFace(colour: .off, icon: .symbol("arrow.up.left"), caption: nil)

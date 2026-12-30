@@ -253,14 +253,61 @@ public struct KeyRenderer {
             return longestWord <= box.width - 2 && ceil(bounds.height) + 2 <= box.height
                 && bounds.height <= lineHeight * CGFloat(lines) + 0.5
         }
-        while size > smallest, !fits(size) { size -= 0.5 }
-        size = max(size, smallest)
-        if !fits(size) { paragraph.lineBreakMode = .byTruncatingTail }
+        // Worked out once: a live key shows the same few values over and over.
+        let fit = FittedSizes.Fit(text: text, box: box.size, largest: largest, smallest: smallest, lines: lines)
+        let fitted = FittedSizes.shared.size(for: fit) {
+            while size > smallest, !fits(size) { size -= 0.5 }
+            size = max(size, smallest)
+            return FittedSizes.Size(points: size, isWhole: fits(size))
+        }
+        size = fitted.points
+        if !fitted.isWhole { paragraph.lineBreakMode = .byTruncatingTail }
         let bounds = measure(size)
         // Rounded up, or the last line can be dropped as not quite fitting.
         let height = min(ceil(bounds.height) + 2, box.height)
         let rect = CGRect(x: box.minX, y: box.midY - height / 2, width: box.width, height: height)
         NSAttributedString(string: text, attributes: attributes(size)).draw(in: rect)
+    }
+}
+
+/// The size each text was drawn at, by what it had to fit in.
+final class FittedSizes: @unchecked Sendable {
+    struct Fit: Hashable {
+        let text: String
+        let width, height, largest, smallest: CGFloat
+        let lines: Int
+
+        init(text: String, box: CGSize, largest: CGFloat, smallest: CGFloat, lines: Int) {
+            self.text = text
+            width = box.width
+            height = box.height
+            self.largest = largest
+            self.smallest = smallest
+            self.lines = lines
+        }
+    }
+
+    struct Size: Equatable {
+        let points: CGFloat
+        /// False when even the smallest size is cut short.
+        let isWhole: Bool
+    }
+
+    static let shared = FittedSizes()
+    /// Plenty for every key and reading; a tree edited for days starts over.
+    static let most = 1000
+    private let lock = NSLock()
+    private var sizes: [Fit: Size] = [:]
+
+    /// The size found before, else the one `work` finds.
+    func size(for fit: Fit, work: () -> Size) -> Size {
+        if let known = lock.withLock({ sizes[fit] }) { return known }
+        let found = work()
+        lock.withLock {
+            if sizes.count >= Self.most { sizes.removeAll() }
+            sizes[fit] = found
+        }
+        return found
     }
 }
 

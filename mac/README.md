@@ -15,6 +15,7 @@ swift test
 |---|---|
 | `Protocol.swift` | `DeviceMessage`, `HostCommand`, `KeyColour`, key numbering |
 | `USBSerialPorts.swift` | Finds the Keybow's serial ports through the IO registry, by USB vendor/product ID |
+| `PluggedInKeypads.swift` | The keypads plugged in, remembered until macOS says something came or went |
 | `SerialPort.swift` | A raw port held open, plus line assembly |
 | `KeybowConnection.swift` | Connect, heartbeat, reconnect; an `AsyncStream` of events |
 | `Config.swift` | JSON config into validated trees: inheritance, lists, contacts, projects; errors name the offending node |

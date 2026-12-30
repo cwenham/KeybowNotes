@@ -60,6 +60,7 @@ public final class KeybowConnection: KeypadConnection, @unchecked Sendable {
     private let timings: Timings
     /// The keypad's unique ID, or nil for whichever is found first.
     public let serial: String?
+    private let pluggedIn: PluggedInKeypads
     private var found: KeypadDevice?
 
     private var port: SerialPort?
@@ -72,8 +73,9 @@ public final class KeybowConnection: KeypadConnection, @unchecked Sendable {
 
     public let events: AsyncStream<KeybowEvent>
 
-    public init(serial: String? = nil, timings: Timings = Timings()) {
+    public init(serial: String? = nil, timings: Timings = Timings(), pluggedIn: PluggedInKeypads = .shared) {
         self.serial = serial
+        self.pluggedIn = pluggedIn
         self.timings = timings
         var capturedContinuation: AsyncStream<KeybowEvent>.Continuation!
         self.events = AsyncStream { capturedContinuation = $0 }
@@ -90,14 +92,14 @@ public final class KeybowConnection: KeypadConnection, @unchecked Sendable {
     }
 
     private func candidate() -> KeypadDevice? {
-        USBSerialPorts.keypads().first { serial == nil || $0.serial == serial }
+        pluggedIn.boards.first { serial == nil || $0.serial == serial }
     }
 
     public func start() {
         queue.async { [self] in
             guard timer == nil else { return }
             let source = DispatchSource.makeTimerSource(queue: queue)
-            source.schedule(deadline: .now(), repeating: timings.tick)
+            source.schedule(deadline: .now(), repeating: timings.tick, leeway: .milliseconds(100))
             source.setEventHandler { [weak self] in self?.tick() }
             source.resume()
             timer = source
@@ -133,8 +135,8 @@ public final class KeybowConnection: KeypadConnection, @unchecked Sendable {
             return
         }
 
-        // Has the device gone away from the IO registry?
-        if let path = port?.path, USBSerialPorts.keypads().first(where: { $0.serial == found?.serial })?.dataPort != path {
+        // Has the device been unplugged, or come back on another port?
+        if let path = port?.path, pluggedIn.boards.first(where: { $0.serial == found?.serial })?.dataPort != path {
             teardown(reason: "device disappeared")
             return
         }

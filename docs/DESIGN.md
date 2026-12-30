@@ -68,9 +68,14 @@ and is left alone.
 
 **Several keypads.** Each is told apart by its USB serial number — the board's
 unique ID — and gets a driver of its own: its own walk through its trees, its
-own lights, its own reconnection. Every two seconds the app looks for keypads
-that have appeared. Which trees a keypad uses is the outline's to say, by model
-or by ID ([CONFIG-LANGUAGE.md](CONFIG-LANGUAGE.md#keypads)); without a
+own lights, its own reconnection. macOS tells the app when a serial port or a
+Stream Deck comes or goes (`PluggedInKeypads`), and it looks for keypads then,
+rather than every few seconds: going through the IO registry takes milliseconds.
+A keypad at rest costs next to nothing either: its driver's timer runs only while
+there's something to time — a choice, a held key, a flash, a pulsing key — and
+every two seconds for a keypad that draws its keys, to notice a new picture.
+Which trees a keypad uses is the outline's to say, by model or by ID
+([CONFIG-LANGUAGE.md](CONFIG-LANGUAGE.md#keypads)); without a
 `# keypad` section, all share one set. The overlay follows the keypad last
 pressed: another going idle doesn't clear it.
 
@@ -227,10 +232,9 @@ share of time busy since the last look. The CPU temperature key
 gives its reading a `mark`: a dark red line across the key, 2 pixels high, at
 the share the CPU is throttled by.
 
-Stream Decks are found by the IO registry every two seconds, as boards are,
-and told apart by serial number. They need no setting up, so Set Up a Keypad
-and the troubleshooter leave them out (`KeypadDevice.Model.boards`). Elgato's
-own app draws on the keys too; when it's open, the app logs that. A
+Stream Decks are found through the IO registry, as boards are, and told apart by
+serial number. They need no setting up, so Set Up a Keypad and the
+troubleshooter leave them out (`KeypadDevice.Model.boards`). Elgato's own app draws on the keys too; when it's open, the app logs that. A
 development build given `KEYBOW_KEYPADS=streamdeck` takes only the Stream Decks,
 and can run beside the installed app; one given `KEYBOW_NO_KEYPADS=1` takes no
 keypads at all, for looking at its windows (on a made-up tree, with

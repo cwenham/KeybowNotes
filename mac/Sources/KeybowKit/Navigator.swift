@@ -211,7 +211,14 @@ public struct Navigator {
         return []
     }
 
-    /// Call regularly: drives long-press cancelling, the commit delay and the idle timeout.
+    /// True while time alone can change something — a choice under way, or a
+    /// key held that hasn't yet counted as a long press — so `tick` is needed.
+    public var isTimed: Bool {
+        tree != nil || heldSince.keys.contains { !cancelledByLongPress.contains($0) }
+    }
+
+    /// Call regularly while `isTimed`: drives long-press cancelling, the
+    /// commit delay and the idle timeout.
     public mutating func tick(at now: Date) -> [NavigatorEvent] {
         var events: [NavigatorEvent] = []
 

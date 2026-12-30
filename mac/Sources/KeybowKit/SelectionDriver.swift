@@ -35,6 +35,13 @@ public struct SelectionSnapshot: Equatable, Sendable {
 
     public var isIdle: Bool { tree == nil }
 
+    /// The same but perhaps for the keys' colours, which a pulsing key
+    /// changes many times a second.
+    public func matchesApartFromColours(_ other: SelectionSnapshot) -> Bool {
+        tree == other.tree && selection == other.selection && currentRow == other.currentRow
+            && options == other.options && pending == other.pending && page == other.page
+    }
+
     public static let idle = SelectionSnapshot(
         tree: nil, selection: nil, currentRow: nil, options: [],
         colours: [KeyColour](repeating: .off, count: KeybowProtocol.keyCount), pending: nil
@@ -52,6 +59,7 @@ public final class SelectionDriver: @unchecked Sendable {
 
     private var navigator: Navigator
     private var timer: DispatchSourceTimer?
+    private var pace = Pace.stopped
     private var consumer: Task<Void, Never>?
     private var lastSentColours: [KeyColour]?
     private var lastSnapshot: SelectionSnapshot?
@@ -112,18 +120,50 @@ public final class SelectionDriver: @unchecked Sendable {
             }
         }
 
-        let source = DispatchSource.makeTimerSource(queue: queue)
-        source.schedule(deadline: .now(), repeating: .milliseconds(100))
-        source.setEventHandler { [weak self] in
-            guard let self else { return }
-            let produced = navigator.tick(at: Date())
-            publish(produced)
-            if let flash, flash.until <= Date() { self.flash = nil }
-            if let firing, firing.until <= Date() { self.firing = nil }
+        queue.async { [self] in
+            let source = DispatchSource.makeTimerSource(queue: queue)
+            source.setEventHandler { [weak self] in
+                guard let self else { return }
+                let produced = navigator.tick(at: Date())
+                publish(produced)
+                if let flash, flash.until <= Date() { self.flash = nil }
+                if let firing, firing.until <= Date() { self.firing = nil }
+                refresh()
+            }
+            source.schedule(deadline: .distantFuture)
+            source.resume()
+            timer = source
             refresh()
         }
-        source.resume()
-        timer = source
+    }
+
+    /// How often the timer runs.
+    private enum Pace {
+        /// Something is under way: a choice, a held key, a flash, a pulse.
+        case quick
+        /// At rest, on a keypad that draws its keys: now and then, to notice
+        /// a new background picture.
+        case slow
+        /// At rest: nothing changes until a key, a reading or a setting does,
+        /// and each of those refreshes by itself.
+        case stopped
+    }
+
+    /// Sets the timer going, or stops it, to suit what's happening now.
+    private func keepPace() {
+        guard let timer else { return }
+        let busy = navigator.isTimed || flash != nil || firing != nil || lighting.pulses(for: navigator)
+        let wanted: Pace = busy ? .quick : connection.drawsKeys ? .slow : .stopped
+        guard wanted != pace else { return }
+        pace = wanted
+        switch wanted {
+        case .quick:
+            timer.schedule(deadline: .now() + .milliseconds(100), repeating: .milliseconds(100), leeway: .milliseconds(10))
+        case .slow:
+            timer.schedule(deadline: .now() + .seconds(2), repeating: .seconds(2), leeway: .milliseconds(500))
+        case .stopped:
+            timer.schedule(deadline: .distantFuture)
+        }
     }
 
     public func stop() {
@@ -132,6 +172,7 @@ public final class SelectionDriver: @unchecked Sendable {
         queue.async { [self] in
             timer?.cancel()
             timer = nil
+            pace = .stopped
             // Leave the keys dark rather than frozen mid-selection.
             connection.send(.leds([KeyColour](repeating: .off, count: KeybowProtocol.keyCount)))
             continuation?.finish()
@@ -232,7 +273,9 @@ public final class SelectionDriver: @unchecked Sendable {
     }
 
     /// Sends LEDs and a snapshot, each only when something actually changed.
+    /// Every change ends here, so the timer's pace is settled here too.
     private func refresh() {
+        defer { keepPace() }
         let colours = lighting.colours(for: navigator, config: config, flashing: flash?.key, firing: firing?.key)
         if connection.drawsKeys {
             connection.show(KeypadView(config: config, tree: navigator.tree, path: navigator.path, page: navigator.page,

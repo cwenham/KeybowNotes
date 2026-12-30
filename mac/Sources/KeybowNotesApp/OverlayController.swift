@@ -164,6 +164,12 @@ final class OverlayController {
     // MARK: - Inputs
 
     func handle(_ snapshot: SelectionSnapshot) {
+        // At rest, a pulsing key changes only the colours, ten times a second.
+        // Setting them would lay the panel out again each time, even hidden.
+        if snapshot.isIdle, snapshot.matchesApartFromColours(model.snapshot) {
+            if panel.isVisible { model.snapshot = snapshot }
+            return
+        }
         let previousPage = model.snapshot.page
         model.snapshot = snapshot
         if let selection = snapshot.selection, snapshot.pending != nil, selection.action != nil {

@@ -29,6 +29,13 @@ public struct Lighting {
 
     public init() {}
 
+    /// True while a key that's showing breathes, so its colour changes by itself.
+    public func pulses(for navigator: Navigator) -> Bool {
+        guard navigator.tree == nil else { return false }
+        guard let page = navigator.page else { return !pulsing.isEmpty }
+        return !(pulsingOnPages[page] ?? []).isEmpty
+    }
+
     public func colours(for navigator: Navigator, config: KeybowConfig, flashing key: Int? = nil,
                         firing: Int? = nil, now: Date = Date()) -> [KeyColour] {
         var colours = [KeyColour](repeating: .off, count: KeybowProtocol.keyCount)

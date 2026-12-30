@@ -45,8 +45,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var designWindow: DesignWindowController?
     /// Every keypad this Mac has had plugged in: where, and when last.
     private var knownKeypads = KnownKeypads.load()
-    /// What was plugged in when they were last noted down, and when.
-    private var noted: (serials: Set<String>, at: Date) = ([], .distantPast)
     /// Keeps the menu bar's clock up to date while a module's clock runs.
     private var moduleClock: Timer?
     /// Modules' commands go after this, rebuilt each time the menu opens.
@@ -90,9 +88,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Every keypad, as it's plugged in: found by its unique ID, each with
         // a driver — its own trees, lights and choosing — of its own.
         discoverKeypads()
-        discovery = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        PluggedInKeypads.shared.onChange { [weak self] in
             MainActor.assumeIsolated { self?.discoverKeypads() }
         }
+        // Once a minute besides, so when each was "last seen" stays true.
+        let discovery = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.discoverKeypads() }
+        }
+        discovery.tolerance = 10
+        self.discovery = discovery
         updateKeypadStatus()
 
         watch(store)
@@ -708,12 +712,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return !connected.isEmpty
     }
 
-    /// Notes down where each keypad is: when what's plugged in changes, and
-    /// once a minute besides, so "last seen" stays true.
+    /// Notes down where each keypad is, and that it's here now.
     private func noteKeypads(_ present: [KeypadDevice]) {
-        let serials = Set(present.map(\.serial))
-        guard serials != noted.serials || Date().timeIntervalSince(noted.at) > 60 else { return }
-        noted = (serials, Date())
         if !present.isEmpty {
             knownKeypads = KnownKeypads.record(present, devices: USBInventory.devices(), into: knownKeypads)
             KnownKeypads.save(knownKeypads)
@@ -797,14 +797,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Or only its Stream Decks, leaving the Keybows to the installed app:
         // KEYBOW_KEYPADS=streamdeck.
         let decksOnly = !isPackaged && environment["KEYBOW_KEYPADS"] == "streamdeck"
-        let boards = decksOnly ? [] : USBSerialPorts.keypads()
-        let present = boards + StreamDeckDevices.present()
+        let present = PluggedInKeypads.shared.all.filter { !decksOnly || !$0.model.isBoard }
         for device in present where keypads[device.serial] == nil {
             Log.info("keypad found: \(device.model.title) \(device.serial)")
             addKeypad(device, serial: device.serial)
         }
         // Only boards are looked after: set up, troubleshot, missed.
-        noteKeypads(boards)
+        noteKeypads(present.filter(\.model.isBoard))
     }
 
     @discardableResult
